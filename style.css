@@ -661,3 +661,283 @@ details p {
     font-size: 16px;
   }
 }
+.itinerary {
+  margin: 15px auto;
+  text-align: left;
+  border-left: 3px solid #72799f;
+  padding-left: 20px;
+  max-width: 380px;
+}
+.itinerary div:before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  display: inline-block;
+  background: #ffdb75;
+  border: 3px solid #14132c;
+  border-radius: 50%;
+  margin-left: -30px;
+  margin-right: 14px;
+}
+.itinerary .here {
+  background: #312b4c;
+}
+section:has(.itinerary) button {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.itinerary small {
+  display: block;
+  padding: 8px;
+}
+.itinerary .here {
+  color: #ffda74;
+}
+.combat {
+  background: #080a1a;
+  pointer-events: auto;
+  --ledge: clamp(144px, 22dvh, 206px);
+  font-size: clamp(18px, 2.8vh, 32px);
+}
+#stage {
+  position: absolute;
+  width: 100%;
+  height: calc(100% - var(--ledge) + 6vh);
+  top: 0;
+  image-rendering: auto;
+}
+#bars {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 0.9fr 1fr;
+  align-items: start;
+  padding: 3vh 4vw 6vh;
+  gap: 12px;
+  background: linear-gradient(#040518cf, transparent);
+  text-shadow: 0 2px 3px #000;
+}
+#bars > div:last-child {
+  text-align: right;
+  --hp: #ff657b;
+}
+.fighter {
+  line-height: 1;
+  padding-bottom: 5px;
+}
+.fighter strong {
+  font-weight: 400;
+  font-size: 1.32em;
+}
+.fighter small,
+.round small {
+  color: #f6f0ff;
+}
+.round {
+  text-align: center;
+  color: #ffda75;
+  font-size: 1.15em;
+}
+.round small {
+  display: block;
+}
+.health {
+  height: 12px;
+  background: #161530;
+  border: 2px solid #100e20;
+  transform: skew(-14deg);
+  margin: 5px 0;
+}
+.health i {
+  position: static;
+  display: block;
+  height: 100%;
+  animation: none;
+  background: var(--hp, #60f3cc);
+  box-shadow: none;
+}
+#deck {
+  position: absolute;
+  width: 100%;
+  bottom: 0;
+  background: linear-gradient(#090b20e8, #090b20 40%);
+  border-top: 2px solid #444867;
+  padding: 9px 4vw 14px;
+  max-height: 40dvh;
+  overflow-y: auto;
+  min-height: var(--ledge);
+  text-align: center;
+}
+.report {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  color: #fff4dc;
+}
+.report span:first-child {
+  color: #7cf4e5;
+  white-space: nowrap;
+}
+.report span:last-child {
+  color: #ff98a7;
+  white-space: nowrap;
+}
+#deck .coach {
+  margin: 4px 0;
+}
+#deck .moves {
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 8px;
+  gap: 10px;
+}
+#deck .moves button {
+  font-size: 1.1em;
+  min-height: 66px;
+}
+#deck .moves small {
+  color: #d3daef;
+  font-size: clamp(12px, 1.55vh, 18px);
+}
+#deck .gold small {
+  color: white;
+}
+#deck .reserve {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  font-size: 0.82em;
+}
+.reserve button {
+  min-height: 32px;
+  padding: 4px 10px;
+}
+.inBattle {
+  background: none;
+  pointer-events: none;
+}
+.inBattle button {
+  pointer-events: auto;
+  top: 2vh;
+  bottom: auto;
+  right: 2vw;
+}
+.inBattle:after {
+  background: none;
+}
+.performing #bars {
+  opacity: 0;
+}
+.performing #deck {
+  opacity: 0.45;
+}
+@media (max-width: 760px) {
+  .combat {
+    --ledge: 32dvh;
+    font-size: 18px;
+  }
+  #bars {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 12px 3vw;
+  }
+  .fighter strong {
+    font-size: 1.15em;
+  }
+  .round {
+    grid-row: 1;
+    grid-column: 1/-1;
+    font-size: 17px;
+  }
+  .round small {
+    display: inline;
+    margin-left: 6px;
+  }
+  #deck {
+    padding: 6px 2vw 10px;
+    max-height: 42dvh;
+  }
+  #deck .moves {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px;
+    margin-top: 5px;
+  }
+  #deck .moves button {
+    min-height: 48px;
+    font-size: 18px;
+    padding: 4px;
+  }
+  #deck .reserve {
+    font-size: 16px;
+  }
+  .report {
+    font-size: 16px;
+  }
+  .report span:last-child {
+    display: none;
+  }
+  .inBattle .credit {
+    top: 12vh;
+  }
+}
+@media (max-height: 520px) {
+  .combat {
+    --ledge: 25dvh;
+    font-size: 16px;
+  }
+  #deck .moves {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  #deck .moves button {
+    min-height: 36px;
+    font-size: 16px;
+  }
+  #deck .moves small,
+  .round small {
+    display: none;
+  }
+  #deck {
+    padding: 3px 2vw;
+  }
+  .round {
+    grid-row: auto;
+    grid-column: auto;
+  }
+  #bars {
+    grid-template-columns: 1fr 0.8fr 1fr;
+  }
+}
+.pad button {
+  touch-action: none;
+}
+.field .quest {
+  min-width: 0;
+  width: auto;
+  max-width: 92vw;
+}
+.field .quest div {
+  text-align: center;
+}
+.field[data-area="south"] .quest {
+  top: 2vh;
+  bottom: auto;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .field[data-area="south"] .quest {
+    top: calc(3vh + 64px);
+  }
+  .field[data-area="north"] .quest {
+    top: auto;
+    bottom: calc(3vh + 104px);
+  }
+}
+@media (max-height: 540px) {
+  .field[data-area="north"] .quest,
+  .field[data-area="south"] .quest {
+    top: 2vh;
+    bottom: auto;
+  }
+}

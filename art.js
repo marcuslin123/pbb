@@ -6,7 +6,7 @@ function asset(url) {
 }
 const sheet = asset("jjk/atlas.png"),
   poses = asset("fx/poses.png");
-const maps = [0, 1, 2].map((i) => asset("fx/map" + i + ".webp"));
+const maps = [0, 1, 2].map((i) => asset("fx/district" + i + ".webp"));
 const lowMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const strikes = asset("fx/strikes.webp");
 const strikeOrder = [
@@ -147,6 +147,7 @@ function draw(now = performance.now()) {
     map.width = Math.round(w * density);
   if (map.height !== Math.round(h * density))
     map.height = Math.round(h * density);
+  const [cols, rows] = worldSize();
   const c = map.getContext("2d");
   let t =
     step && !lowMotion.matches ? clamp((now - step.start) / step.duration) : 1;
@@ -157,11 +158,12 @@ function draw(now = performance.now()) {
     0,
     0,
     density,
-    density * Math.min(0, Math.max(w - 480, w / 2 - x)),
-    density * Math.min(0, Math.max(h - 288, h / 2 - y)),
+    density * Math.min(0, Math.max(w - cols * 16, w / 2 - x)),
+    density * Math.min(0, Math.max(h - rows * 16, h / 2 - y)),
   );
   const kind = district();
-  if (g.cave) tunnel(c);
+  if (g.route) drawTrail(c);
+  else if (g.cave) tunnel(c);
   else {
     c.fillStyle = "#192036";
     c.fillRect(0, 0, 480, 288);
@@ -178,12 +180,13 @@ function draw(now = performance.now()) {
       [388, "DUEL", "#ffd479"],
     ]) {
       c.fillStyle = "#0b0e22ec";
-      c.fillRect(cx - 23, 64, 46, 14);
+      c.fillRect(cx - 23, 32, 46, 14);
       c.fillStyle = color;
-      c.fillText(txt, cx, 75);
+      c.fillText(txt, cx, 43);
     }
     actor(c, guide(), 264, 142, 34);
   }
+  trailDots(c);
   const stride = Math.sin(t * Math.PI) * (g.steps % 2 ? 1 : -1);
   const pose = step?.dx
     ? t === 1
@@ -199,21 +202,21 @@ function draw(now = performance.now()) {
     c.fillStyle = wet ? "#b7dcff99" : kind === 1 ? "#7efff0bd" : "#ffd7e7ce";
     for (let i = 0; i < (wet ? 125 : 22); i++) {
       let u = (i * 137.3 + Math.sin(now * 0.001 + i) * 8) % 480,
-        v = (i * 317 + now * (wet ? 0.22 : 0.012)) % 288;
+        v = (i * 317 + now * (wet ? 0.22 : 0.012)) % (rows * 16);
       c.fillRect(u, v, wet ? 0.5 : 1.8, wet ? 6 : 1);
     }
   }
   if (
     !g.battle &&
     (!lowMotion.matches ||
-      !maps[kind].complete ||
+      !(g.route ? routeImage() : maps[kind]).complete ||
       !sheet.complete ||
       !poses.complete)
   ) {
     fieldFrame = requestAnimationFrame((timestamp) => {
       if (
         ui.className !== "field" &&
-        maps[kind].complete &&
+        (g.route ? routeImage() : maps[kind]).complete &&
         sheet.complete &&
         poses.complete
       )

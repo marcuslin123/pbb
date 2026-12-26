@@ -94,40 +94,53 @@ function objective() {
       run: "ending()",
     };
   const title = "Story " + n + "/16 · " + cases[n][0];
-  if (!g.zone && !g.briefed && n === 1 && !g.cave)
+
+  if (g.cave)
+    return { title, goal: "Return to the tunnel exit.", point: [14, 15] };
+  if (g.route) {
+    const [name, , id] = trails[g.zone];
+    if (!routeDone())
+      return {
+        title,
+        goal:
+          "Interview " +
+          names[id] +
+          " on the " +
+          (witnessNorth() ? "north" : "south") +
+          " path.",
+        point: point(true),
+      };
     return {
       title,
-      goal: "Talk to Ijichi about the missing train.",
-      action: "Talk to Ijichi",
-      run: "briefing()",
-      target: "npc",
+      goal: "Walk east to " + towns[g.zone + 1] + ".",
+      point: [55, 16],
+      east: true,
     };
-  if (g.cave || g.zone !== n)
+  }
+  if (!g.zone && !g.briefed && !g.cleared)
     return {
       title,
-      goal: "Follow the train to " + towns[n] + ".",
-      action: "Travel there",
-      run: "warp(" + n + ")",
-      target: g.cave ? "exit" : "east",
+      goal: "Walk up to Ijichi and talk to him.",
+      point: [16, 8],
     };
-  const atGate = nearby() === "gym";
+  if (g.zone < n)
+    return {
+      title,
+      goal: "Walk east to " + trails[g.zone][0] + ".",
+      point: [29, 9],
+      east: true,
+    };
   return {
     title,
-    goal: atGate
-      ? cases[n][2]
-      : "Meet " + names[bosses[n]] + " at the red gate.",
-    action: atGate ? "Enter gate" : "Go to gate",
-    run: atGate ? "act()" : "approachGate()",
-    target: "gate",
+    goal:
+      nearby() === "gym"
+        ? cases[n][2]
+        : "Enter the red torii to face " + names[bosses[n]] + ".",
+    point: [14, 6],
   };
 }
-function approachGate() {
-  step = null;
-  g.x = 14;
-  g.y = 7;
-  field();
-}
 function briefing() {
+  if (nearby() !== "npc") return;
   const line =
     [
       "“Then we get both of them out. Where do we start?”",
@@ -141,15 +154,14 @@ function briefing() {
       names[g.team[0].id] +
       "</small><br>" +
       line +
-      "<br><br><b>Find Maki at the red gate in the Training Yard.</b>",
-    btn("Ride with Ijichi", "depart(true)", "gold") +
-      btn("Walk east", "depart(false)"),
+      "<br><br><b>Walk east across the bridge to Sakura Pass. Speak to Shoko on the north path.</b>",
+    btn("Take the assignment", "depart()", "gold"),
   );
 }
-function depart(ride) {
+function depart() {
+  if (nearby() !== "npc") return;
   g.briefed = true;
-  if (ride) warp(1);
-  else field();
+  field();
 }
 function tracker() {
   const q = objective();
@@ -159,7 +171,7 @@ function tracker() {
     "</small><span>" +
     q.goal +
     "</span></div>" +
-    btn(q.action + "  ›", q.run, "next") +
+    (q.action ? btn(q.action, q.run, "next") : "") +
     "</aside>"
   );
 }
@@ -194,9 +206,12 @@ function afterMission(text) {
       "<br><br><small>Next · " +
       cases[next][0] +
       "</small><br>" +
-      cases[next][2],
-    btn("Travel to " + towns[next], "warp(" + next + ")", "gold") +
-      btn("Stay here", "field()"),
+      "Head east through " +
+      trails[g.zone][0] +
+      " toward " +
+      towns[next] +
+      ".",
+    btn("Continue on foot", "field()", "gold"),
   );
 }
 function battleTip(b, m) {
@@ -212,40 +227,4 @@ function battleTip(b, m) {
           profiles[m.id][1][0] +
           ".";
   return '<div class="coach">Free Maki · ' + hint + "</div>";
-}
-function routeMarker(c, now, w, h, x, y) {
-  const target = objective().target;
-  if (!target) return;
-  const [tx, ty] = {
-    npc: [264, 101],
-    east: [460, 158],
-    gate: [236, 87],
-    exit: [232, 227],
-  }[target];
-  const left = Math.max(0, Math.min(480 - w, x - w / 2)),
-    top = Math.max(0, Math.min(288 - h, y - h / 2));
-  const mx = Math.min(left + w - 13, Math.max(left + 13, tx));
-  const my = Math.min(top + h - 16, Math.max(top + 20, ty));
-  c.save();
-  c.translate(mx, my + (lowMotion.matches ? 0 : Math.sin(now / 230) * 1.8));
-  c.fillStyle = "#ffdb65";
-  c.strokeStyle = "#231324";
-  c.lineWidth = 1.6;
-  c.beginPath();
-  c.moveTo(0, -10);
-  c.lineTo(8, 0);
-  c.lineTo(0, 10);
-  c.lineTo(-8, 0);
-  c.closePath();
-  c.fill();
-  c.stroke();
-  c.fillStyle = "#211529";
-  c.textAlign = "center";
-  c.font = "16px Jersey";
-  c.fillText(
-    mx < tx || (target === "east" && mx === tx) ? "›" : mx > tx ? "‹" : "!",
-    0,
-    4,
-  );
-  c.restore();
 }

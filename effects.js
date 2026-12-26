@@ -82,22 +82,20 @@ function animateMove(id, target, slot, enemy, partner = false, demo = false) {
   const bg = scene(stage()),
     alt = domain ? scene(realm === 12 ? 10 : realm) : null;
   const box = document.createElement("div");
-  box.className = "cinema" + (domain ? " expansion" : "");
+  box.className =
+    (demo ? "cinema" : "cinema inBattle") + (domain ? " expansion" : "");
   box.style.setProperty("--tint", accent);
   box.innerHTML =
-    '<canvas></canvas><div class="credit"><small>' +
+    (demo ? "<canvas></canvas>" : "") +
+    '<div class="credit"><small>' +
     (domain ? "DOMAIN EXPANSION" : names[id].toUpperCase()) +
     "</small><strong>" +
     label +
     '</strong></div><button onclick="skipFX()">Skip  »</button>';
   document.body.appendChild(box);
-  const canvas = box.querySelector("canvas"),
+  const canvas = demo ? box.querySelector("canvas") : $("stage"),
     c = canvas.getContext("2d");
-  const ratio = canvas.clientWidth / canvas.clientHeight;
-  const w = Math.min(1350, Math.max(440, Math.round(540 * ratio))),
-    h = 540;
-  canvas.width = w;
-  canvas.height = h;
+  const { w, h } = stageSize(canvas);
   let duration =
     (domain ? 3300 : slot < 0 ? 520 : slot === 0 ? 1050 : 1480) *
     (enemy && !domain ? 0.75 : 1);
@@ -105,6 +103,7 @@ function animateMove(id, target, slot, enemy, partner = false, demo = false) {
   if (!demo && fxMode === 1) duration *= 0.38;
   if (lowMotion.matches) duration = 1100;
   playing = true;
+  if (!demo) ui.classList.add("performing");
   ui.inert = true;
   const skip = box.querySelector("button");
   skip.focus({ preventScroll: true });
@@ -528,6 +527,7 @@ function animateMove(id, target, slot, enemy, partner = false, demo = false) {
       box.remove();
       ui.inert = false;
       playing = false;
+      ui.classList.remove("performing");
       finishShot = null;
       resolve();
     };
@@ -555,4 +555,48 @@ function animateMove(id, target, slot, enemy, partner = false, demo = false) {
       new Promise((r) => setTimeout(r, 1800)),
     ]).then(ready);
   });
+}
+
+// One canvas stays mounted from the opening stance through the final counterattack.
+function stageSize(canvas) {
+  const ratio = canvas.clientWidth / canvas.clientHeight;
+  const w = Math.round(540 * ratio),
+    h = 540;
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+  return { w, h };
+}
+function drawArena() {
+  const canvas = $("stage");
+  if (!canvas || !g?.battle || playing) return;
+  const b = g.battle,
+    { w, h } = stageSize(canvas),
+    ctx = canvas.getContext("2d"),
+    bg = scene(stage());
+  ctx.fillStyle = "#0c0e22";
+  ctx.fillRect(0, 0, w, h);
+  if (bg.naturalWidth) {
+    const k = Math.max(w / bg.width, h / bg.height);
+    ctx.drawImage(
+      bg,
+      (w - bg.width * k) / 2,
+      (h - bg.height * k) / 2,
+      bg.width * k,
+      bg.height * k,
+    );
+  } else if (!bg.complete)
+    bg.addEventListener("load", drawArena, { once: true });
+  ctx.fillStyle = "rgba(5,6,22,.18)";
+  ctx.fillRect(0, 0, w, h);
+  const size = Math.min(198, w * 0.31);
+  if (b.pair) {
+    if (g.team[1]?.hp)
+      actor(ctx, g.team[1].id, w * 0.1, 382, size * 0.72, 1, "side");
+    if (b.foes[1])
+      actor(ctx, b.foes[1].id, w * 0.9, 382, size * 0.72, -1, "side");
+  }
+  actor(ctx, g.team[0].id, w * 0.23, 425, size, 1, "side");
+  actor(ctx, b.foes[0].id, w * 0.77, 425, size, -1, "side");
+  for (const img of [sheet, poses])
+    if (!img.complete) img.addEventListener("load", drawArena, { once: true });
 }

@@ -21,6 +21,7 @@ function btn(label, fn, cls = "") {
 }
 function show(html, mode = "modal") {
   ui.className = mode;
+  delete ui.dataset.area;
   ui.innerHTML = mode === "modal" ? "<section>" + html + "</section>" : html;
 }
 function pic(id) {
@@ -66,8 +67,15 @@ function valid(s) {
     s.version === 2 &&
     num(s.zone, 0, 16) &&
     num(s.cleared, 0, 16) &&
-    num(s.x, 0, 29) &&
-    num(s.y, 0, 17) &&
+    (s.route === undefined || typeof s.route === "boolean") &&
+    (!s.route || (s.zone < 16 && !s.cave)) &&
+    [s.leads, s.caches].every(
+      (arr) =>
+        arr === undefined ||
+        (Array.isArray(arr) && arr.every((n) => num(n, 0, 15))),
+    ) &&
+    num(s.x, 0, s.route ? 55 : 29) &&
+    num(s.y, 0, s.route ? 31 : 17) &&
     num(s.mode, 0, 3) &&
     num(s.steps, 0, 1e9) &&
     num(s.contacts, 0, 1e6) &&
@@ -261,7 +269,7 @@ function start(mode, id) {
     mode,
     zone: 0,
     cleared: 0,
-    x: 15,
+    x: 8,
     y: 9,
     steps: 0,
     team: [create(id, 5)],
@@ -275,6 +283,9 @@ function start(mode, id) {
 function resume(s = read() || read(key + ".bak")) {
   step = null;
   g = s;
+  g.leads ??= [];
+  g.caches ??= [];
+  if (g.zone > 0) g.briefed = true;
   for (let id of ["brand", "tools", "glow"]) $(id).hidden = true;
   map.hidden = false;
   draw();
@@ -288,6 +299,7 @@ function rain() {
   return (Math.floor(g.steps / 60) + g.zone) % 4 === 2;
 }
 function tile(x, y) {
+  if (g.route) return trailTile(x, y);
   if (x < 0 || x > 29 || y < 0 || y > 17) return "tree";
   if (g.cave) {
     if (x === 14 && y === 15) return "hole";
@@ -322,7 +334,6 @@ function tile(x, y) {
   return "field";
 }
 function nearby() {
-  if (!g.cave && g.y === 9 && Math.abs(g.x - 16) <= 1) return "npc";
   for (let [a, b] of [
     [0, 0],
     [0, -1],
@@ -331,31 +342,41 @@ function nearby() {
     [-1, 0],
   ]) {
     let t = tile(g.x + a, g.y + b);
-    if (["gym", "tower", "npc", "heal", "hole", "star"].includes(t)) return t;
+    if (
+      [
+        "gym",
+        "tower",
+        "npc",
+        "heal",
+        "hole",
+        "star",
+        "witness",
+        "cache",
+      ].includes(t)
+    )
+      return t;
   }
   if (tile(g.x, g.y) === "grass") return "grass";
 }
 function field() {
   save();
+  planTrail();
   draw();
   let n = nearby(),
     hint = {
       gym: g.zone ? "Mission" : "Archive",
-      npc: "Talk",
+      npc: "Talk to " + names[guide()],
+      witness: "Interview",
+      cache: "Search case",
       grass: "Optional patrol",
       tower: "Optional duel",
       heal: "Rest & refill",
       hole: g.cave ? "Leave cave" : "Explore",
       star: "Touch relic",
     }[n];
-  if (
-    (n === "npc" && objective().target === "npc") ||
-    (n === "gym" && objective().target === "gate")
-  )
-    hint = null;
   show(
     "<div class=tag>" +
-      (g.cave ? "Sealed tunnel" : towns[g.zone]) +
+      place() +
       " · " +
       (rain() ? "Rain" : night() ? "Night" : "Day") +
       "<br><small>" +
@@ -373,16 +394,18 @@ function field() {
         ? btn("E · " + hint, "act()", "gold")
         : "WASD / ↑↓←→ &nbsp; Move　 E &nbsp; Interact　 Esc &nbsp; Menu") +
       "</div><div class=pad><span></span>" +
-      btn("↑", "move(0,-1)") +
+      btn("↑", "if(!event.detail)move(0,-1)") +
       "<span></span>" +
-      btn("←", "move(-1,0)") +
-      btn("↓", "move(0,1)") +
-      btn("→", "move(1,0)") +
+      btn("←", "if(!event.detail)move(-1,0)") +
+      btn("↓", "if(!event.detail)move(0,1)") +
+      btn("→", "if(!event.detail)move(1,0)") +
       '</div><div class="pad action">' +
       btn(hint || "Journal", hint ? "act()" : "journal()", "gold") +
       "</div>",
     "field",
   );
+  if (g.y >= (g.route ? 21 : 12)) ui.dataset.area = "south";
+  else if (g.y <= (g.route ? 10 : 6)) ui.dataset.area = "north";
 }
 function notice(t, msg) {
   popup(t, msg, btn("Continue", "field()", "gold"));
@@ -391,21 +414,43 @@ function move(dx, dy) {
   if (ui.className !== "field") return;
   let x = g.x + dx,
     y = g.y + dy;
-  if (x < 0 || x > 29) {
-    if (x < 0 && !g.zone)
-      return notice("Campus gate", "Go east to the training yard.");
-    if (x > 29 && g.zone === 16)
-      return notice(
-        "End of the line",
-        "There are no tracks beyond the shrine.",
-      );
-    if (x > 29 && g.zone > g.cleared)
-      return notice(
-        "Road closed",
-        "Clear the mission at the red GATE to lift the curtain.",
-      );
-    g.zone += dx;
-    x = dx > 0 ? 1 : 28;
+  const width = g.route ? 56 : 30;
+  if (x < 0 || x >= width) {
+    if (g.cave) return;
+    if (g.route) {
+      if (dx > 0 && !routeDone())
+        return notice("Curtain across the road", objective().goal);
+      if (dx > 0) g.zone++;
+      g.route = false;
+      x = dx > 0 ? 0 : 29;
+      y = 9;
+    } else {
+      if (dx < 0 && !g.zone)
+        return notice(
+          "Campus gate",
+          "Follow the gold trail to your next objective.",
+        );
+      if (dx > 0 && g.zone === 16)
+        return notice("Last stop", "The tracks end here.");
+      if (dx > 0 && !g.zone && !g.briefed && !g.cleared)
+        return notice(
+          "Before leaving",
+          "Walk up to Ijichi and press E to take the assignment.",
+        );
+      if (dx > 0 && g.zone > g.cleared)
+        return notice(
+          "Road closed",
+          "Clear the red torii gate to lift the curtain.",
+        );
+      if (dx < 0) g.zone--;
+      g.route = true;
+      x = dx > 0 ? 0 : 55;
+      y = 16;
+    }
+    step = null;
+    Object.assign(g, { x, y });
+    g.steps++;
+    return field();
   }
   let t = tile(x, y);
   if (!["road", "grass", "field", "hole", "star"].includes(t)) return;
@@ -455,7 +500,8 @@ document.addEventListener("keydown", (e) => {
   if (k === "escape" || k === "m") menu();
 });
 window.onresize = () => {
-  if (g) draw();
+  if (g?.battle) drawArena();
+  else if (g) draw();
 };
 titleScreen();
 function heal(m) {
@@ -505,16 +551,20 @@ function act() {
   let z = g.zone,
     lv = 4 + 2 * z;
   switch (nearby()) {
+    case "witness":
+      return questionWitness();
+    case "cache":
+      return openCache();
     case "grass":
       return patrol();
     case "heal":
       [...g.team, ...g.box].forEach(heal);
-      g.contacts = 8;
+      g.contacts = Math.max(8, g.contacts);
       save();
       return notice(
         "Shoko’s clinic",
         pic(36) +
-          "<br>Your squad and reserves recovered. Eight binding vows restored.",
+          "<br>Your squad and reserves recovered. Your binding vows are restocked.",
       );
     case "gym":
       if (!z) return archive();
@@ -533,15 +583,15 @@ function act() {
           btn("Leave", "field()"),
       );
     case "npc":
-      if (!z && !g.cleared) return briefing();
+      if (!z && !g.cleared && !g.briefed) return briefing();
       return popup(
         names[guide()],
         pic(guide()) +
           "<br>" +
           objective().goal +
-          "<br><br><small>Optional · The clinic heals your team. DUEL is for training. Find seals in three tunnels behind the duel halls to reach Gojo.</small>",
-        btn(objective().action, objective().run, "gold") +
-          btn("Move on", "field()"),
+          "<br><br><small>Optional · The clinic heals your team. DUEL is for training. Find seals in three tunnels behind the duel rings to reach Gojo.</small>",
+
+        btn("Move on", "field()", "gold"),
       );
     case "hole":
       step = null;
@@ -563,11 +613,11 @@ function act() {
           " found.",
       );
     default:
-      if (objective().target === "npc") return briefing();
       journal();
   }
 }
 function mission() {
+  if (nearby() !== "gym" || g.zone !== g.cleared + 1) return;
   let z = g.zone,
     lv = 4 + z * 2;
   let ids =
@@ -590,7 +640,7 @@ function tower(count) {
 function menu() {
   let goal = objective().goal;
   popup(
-    towns[g.zone],
+    place(),
     goal +
       "<br><small>" +
       levels[g.mode] +
@@ -602,10 +652,9 @@ function menu() {
       (unsafe ? "Save failed! Export now." : "Autosaved") +
       "</small>",
     btn("Squad", "party()", "gold") +
-      btn("Patrol", "patrol()") +
       btn("Journal", "journal()") +
       btn("Archive", "archive()") +
-      btn("Travel", "travel()") +
+      btn("World map", "atlas()") +
       btn("Export save", "download()") +
       btn("Title", "titleScreen()") +
       btn("Resume", "field()"),
@@ -615,7 +664,7 @@ function journal() {
   show(
     "<h2>The last train</h2><p>Find the 103 missing passengers and break the curse under Shibuya.</p>" +
       tracker() +
-      '<p class="guide">The gold diamond marks the story. The red gate starts each mission. The clinic restores HP and binding vows. Duels and violet grass are optional training. In the grass, press E or tap Optional patrol to seek allies. Explore three different tunnels behind the duel halls for Gojo’s key.</p>' +
+      '<p class="guide">Follow the gold trail on foot. Walk beside witnesses and press E or tap Interview. Take the other fork to look for supplies. The red torii starts each mission. The clinic restores HP and binding vows. Duels and violet grass are optional training. In the grass, press E or tap Optional patrol to seek allies. Explore three different tunnels behind the duel rings for Gojo’s key.</p>' +
       btn("Resume", "field()", "gold") +
       btn("Menu", "menu()") +
       story
@@ -686,21 +735,6 @@ function bio(id) {
       btn("Archive", "archive()") +
       btn("Menu", "menu()"),
   );
-}
-function travel() {
-  popup(
-    "Rail pass",
-    "Return to a connected town.",
-    towns
-      .slice(0, Math.min(17, g.cleared + 2))
-      .map((x, i) => btn(x, "warp(" + i + ")"))
-      .join("") + btn("Back", "menu()"),
-  );
-}
-function warp(zone) {
-  step = null;
-  Object.assign(g, { zone, x: 14, y: 9, cave: false });
-  field();
 }
 function party() {
   const cards = (group, fn) =>
@@ -798,39 +832,43 @@ function battle(kind, foes, pair = false) {
 function chance(e) {
   return Math.round(100 * (0.12 + 0.92 * (1 - e.hp / max(e))));
 }
+function fighterBar(m) {
+  const status = ["delayed", "mark", "mute", "summon", "dot"]
+    .map((k, i) =>
+      m[k] ? ["Delayed", "Marked", "Sealed", "Summon", "Poison"][i] : "",
+    )
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    '<div class="fighter"><strong>' +
+    names[m.id] +
+    "</strong> <small>Lv " +
+    m.lv +
+    '</small><div class="health"><i style="width:' +
+    (100 * m.hp) / max(m) +
+    '%"></i></div><small>' +
+    m.hp +
+    " / " +
+    max(m) +
+    " HP " +
+    status +
+    "</small></div>"
+  );
+}
 function fight(msg = "") {
   save();
-  let b = g.battle,
+  const b = g.battle,
     m = g.team[0],
-    e = b.foes[0],
-    wild = b.kind === "wild";
-  function stats(a) {
-    return (
-      "<div>" +
-      names[a.id] +
-      "<br><small>Lv " +
-      a.lv +
-      (a.delayed ? " · Delayed hit" : "") +
-      (a.mark ? " · Marked" : "") +
-      (a.mute ? " · Sealed" : "") +
-      (a.summon ? " · Summon" : "") +
-      (a.dot ? " · Poison" : "") +
-      "</small>" +
-      pic(a.id) +
-      "<meter max=" +
-      max(a) +
-      " value=" +
-      a.hp +
-      "></meter>" +
-      a.hp +
-      "/" +
-      max(a) +
-      " HP</div>"
-    );
-  }
-  let skills = profiles[m.id]
+    e = b.foes[0];
+  const title = {
+    wild: "Patrol",
+    gym: "Mission " + g.zone,
+    tower: "Duel ring",
+    legend: "The third seal",
+  }[b.kind];
+  const skills = profiles[m.id]
     .map(([label, fx], i) => {
-      let cost = i ? 4 : 2;
+      const cost = i ? 4 : 2;
       return (
         "<button " +
         (b.energy < cost || m.mute ? "disabled" : "") +
@@ -846,64 +884,68 @@ function fight(msg = "") {
       );
     })
     .join("");
-  show(
-    "<h2>" +
-      {
-        wild: "Patrol",
-        gym: "Mission " + g.zone,
-        tower: "Battle Tower",
-        legend: "The third seal",
-      }[b.kind] +
-      " · " +
-      towns[g.zone] +
-      "</h2><div class=arena style='background-image:linear-gradient(#05081b80,transparent 55%,#06071bf0),url(fx/scene" +
-      stage() +
-      ".webp)'>" +
-      stats(m) +
-      (b.pair && g.team[1]?.hp ? stats(g.team[1]) : "") +
-      stats(e) +
-      (b.pair && b.foes[1] ? stats(b.foes[1]) : "") +
-      "</div><p class=log>" +
-      (msg ||
-        (b.kind === "gym" && g.zone === 1
-          ? "Maki’s echo blocks the tracks."
-          : "Strike to build momentum. Spend it on techniques.")) +
-      "</p>" +
-      battleTip(b, m) +
-      "<div class=energy>Momentum " +
-      b.energy +
-      "/5 · " +
-      b.foes.length +
-      " opponent" +
-      (b.foes.length > 1 ? "s" : "") +
-      "</div><div class=moves>" +
-      btn("Strike · +2", "turn(0)", "gold") +
-      skills +
-      "<button " +
-      (!b.kit ? "disabled" : "") +
-      ' onclick="turn(3)">Medkit × ' +
-      b.kit +
-      " · +1</button></div><div class=row>" +
-      (wild
-        ? (!owned(e.id) && g.contacts
-            ? btn(
-                "Recruit " +
-                  Math.min(100, chance(e)) +
-                  "% · " +
-                  g.contacts +
-                  " vows",
-                "turn(4)",
-              )
-            : "") + btn("Retreat", "retreat()")
-        : "") +
-      g.team
-        .slice(1)
-        .map((a, i) =>
-          a.hp ? btn("↔ " + names[a.id], "turn(" + (5 + i) + ")") : "",
-        )
-        .join("") +
-      "</div>",
-  );
+  const options =
+    (b.kind === "wild"
+      ? (!owned(e.id) && g.contacts
+          ? btn(
+              "Recruit " +
+                Math.min(100, chance(e)) +
+                "% · " +
+                g.contacts +
+                " vows",
+              "turn(4)",
+            )
+          : "") + btn("Retreat", "retreat()")
+      : "") +
+    g.team
+      .slice(1)
+      .map((a, i) =>
+        a.hp ? btn("↔ " + names[a.id], "turn(" + (5 + i) + ")") : "",
+      )
+      .join("");
+  const info =
+    "<div>" +
+    fighterBar(m) +
+    (b.pair && g.team[1]?.hp ? fighterBar(g.team[1]) : "") +
+    '</div><div class="round">' +
+    title +
+    "<small>" +
+    place() +
+    " · Turn " +
+    (b.turn + 1) +
+    "</small></div><div>" +
+    fighterBar(e) +
+    (b.pair && b.foes[1] ? fighterBar(b.foes[1]) : "") +
+    "</div>";
+  const controls =
+    '<div class="report"><span>Momentum ' +
+    b.energy +
+    "/5</span><span>" +
+    (msg || "Choose your move.") +
+    "</span><span>" +
+    b.foes.length +
+    " opponent" +
+    (b.foes.length > 1 ? "s" : "") +
+    "</span></div>" +
+    battleTip(b, m) +
+    "<div class=moves>" +
+    btn("Strike · +2<small>Build momentum</small>", "turn(0)", "gold") +
+    skills +
+    "<button " +
+    (!b.kit ? "disabled" : "") +
+    ' onclick="turn(3)">Medkit × ' +
+    b.kit +
+    " · +1<small>Restore 52% HP</small></button></div>" +
+    (options ? '<div class="reserve">' + options + "</div>" : "");
+  if (ui.className !== "combat") {
+    show(
+      '<canvas id="stage"></canvas><div id="bars"></div><div id="deck"></div>',
+      "combat",
+    );
+  }
+  $("bars").innerHTML = info;
+  $("deck").innerHTML = controls;
+  drawArena();
 }
 function clearStatus(m) {
   for (let k of ["delayed", "dot", "ward", "focus", "mark", "summon", "mute"])
@@ -1030,6 +1072,10 @@ async function turn(n) {
   if (e.hp && !stop) {
     let skill = e.mute ? -1 : b.turn % 4 === 0 ? 1 : b.turn % 2 === 0 ? 0 : -1;
     if (e.mute) e.mute--;
+    if ($("bars")) {
+      const last = $("bars").lastElementChild;
+      last.firstElementChild.outerHTML = fighterBar(e);
+    }
     await animateMove(e.id, m.id, skill, true);
     log.push("Enemy " + attack(e, m, skill, true).text);
   }
@@ -1063,13 +1109,13 @@ async function turn(n) {
       }
       g.team.forEach(heal);
       g.streak = 0;
-      Object.assign(g, { x: 6, y: 8, cave: false });
+      Object.assign(g, { x: 6, y: 8, cave: false, route: false });
       retreat();
       return popup(
         "Back at the clinic",
         "Shoko healed your squad.<br>" + objective().goal,
-        btn(objective().action, objective().run, "gold") +
-          btn("Explore", "field()"),
+
+        btn("Explore", "field()"),
       );
     }
     g.team.sort((a, b) => Number(!a.hp) - Number(!b.hp));
