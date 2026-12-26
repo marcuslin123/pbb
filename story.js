@@ -68,7 +68,7 @@ const extras = [
   [265, 295, "Waterfall", "Charm"],
   [765, 805, "Mill", "Charm"],
   [985, 1115, "Pier", "Charm"],
-  [325, 580, "Infirmary", "Shoko"],
+  [275, 590, "Infirmary", "Shoko"],
   [725, 970, "Duel circuit", "Challenge"],
   [565, 755, "Rice fields", "Spar"],
   [905, 800, "Coastal grove", "Spar"],
@@ -84,6 +84,7 @@ function points() {
       id: g.draw[i],
       main: true,
     })),
+    ...entry(),
     ...extras.flatMap(([x, y, label, type], j) =>
       g.found.includes(j)
         ? []
@@ -102,8 +103,8 @@ function points() {
 }
 const distance = (p) => Math.hypot(g.x - p.x, g.y - p.y);
 function nearby() {
-  return points()
-    .filter((p) => distance(p) <= 16)
+  return (g.room ? locals() : [...points(), ...patrols, ...traces()])
+    .filter((p) => distance(p) <= (g.room ? 30 : p.k != null ? 12 : 16))
     .sort((a, b) => distance(a) - distance(b))[0];
 }
 function target() {
@@ -111,6 +112,7 @@ function target() {
   return list.find((p) => p.label === g.pin) || list[0];
 }
 function place() {
+  if (g.room) return doors[g.room - 1][2];
   let p = points().find((p) => distance(p) < 42);
   if (p) return p.label;
   return g.y < 240
@@ -147,6 +149,7 @@ function year(id) {
 function act() {
   let p = nearby();
   if (!p) return journal();
+  if (g.room || p.talk || p.k != null || p.secret != null) return discover(p);
   if (p.main && (p.i === 0 || p.i === 10)) {
     if (p.i === 10)
       return popup(
@@ -165,7 +168,7 @@ function act() {
         scenes[0] +
         "<br><br>Walk west to the school gate. Your draw is <b>" +
         names[g.draw[1]] +
-        "</b>.",
+        "</b>. Walk north through the gate to enter the dojo for optional team training.",
       btn("Head out", "field()", "gold"),
     );
   }
@@ -200,7 +203,9 @@ function act() {
           : p.main
             ? "Official match · Full health on entry"
             : "Practice bout · Win to earn a training point (max 3)."),
-    btn("Fight", "battle()", "gold") + btn("Back", "field()"),
+    btn("Fight", "battle()", "gold") +
+      (!p.main ? btn("Team duel", "battle(true)") : "") +
+      btn("Back", "field()"),
   );
 }
 function finish(n) {
@@ -237,9 +242,9 @@ function journal() {
         )
         .join("") +
       '<span style="left:' +
-      g.x / 12.54 +
+      outside()[0] / 12.54 +
       "%;top:" +
-      g.y / 12.54 +
+      outside()[1] / 12.54 +
       '%">◆</span></div><div><h2>Island map</h2><small>◆ You　 Pick a walking route</small>' +
       list
         .map((p, i) =>
@@ -273,6 +278,8 @@ function menu() {
       "/3 training<br>Best circuit streak " +
       g.best,
     btn("Resume", "field()", "gold") +
+      btn("Squad", "squad()") +
+      btn("Discoveries", "discoveries()") +
       btn("Map", "journal()") +
       btn("Effects · " + modeName(), "cycleEffects();menu()") +
       btn("Walk speed ×" + speed, "speed=3-speed;menu()") +

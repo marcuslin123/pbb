@@ -19,3 +19,11 @@ The island has three protection charms, practice matches and an escalating duel 
 ## Local use
 
 Serve this folder with any static server and open index.html. No build step or account required. Progress is stored in the browser for this origin. Use Menu → Export to back it up and Load Save → Import file to restore it.
+
+## Free exploration
+
+Walk off the roads or hold two direction keys to move diagonally. The coastline, walls and water limit travel. Follow a gold trail when you want guidance. The six marked doorways open as you walk north into them. You can also press E at a door. Walk down through the middle of the south wall to leave. Menu → Discoveries tracks objects and secrets.
+
+In Menu → Squad, choose another first-year. Talk to Yaga inside the school dojo, or challenge an outdoor practice opponent, and select Team duel. Tagging costs one energy and clears your active technique effect. Both opponents must fall. Your reserve automatically takes over if your lead falls. Victory raises your partner’s bond up to rank five. Tournament matches remain singles.
+
+The save keeps your current room, discoveries, partner, bonds and active battle. Earlier Exchange Event saves load with empty discovery records. If terrain changes leave an old position blocked, the game relocates the player to nearby open ground.

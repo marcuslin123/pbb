@@ -1100,3 +1100,63 @@ section:has(.atlas) {
     top: 2vh;
   }
 }
+.atlas > div + div {
+  max-height: 77dvh;
+  overflow-y: auto;
+}
+.speak {
+  animation: nod 0.45s ease-out;
+}
+@keyframes nod {
+  0% {
+    transform: translateY(9px);
+  }
+  60% {
+    transform: translateY(-5px);
+  }
+}
+.bench {
+  display: block;
+  color: #ffe5ac;
+}
+.relay {
+  font-size: 0.85em;
+  margin-top: 6px;
+  min-height: 32px;
+  background: #214558;
+}
+@media (max-width: 760px) {
+  .atlas > div + div {
+    max-height: none;
+  }
+  .bench {
+    font-size: 14px;
+  }
+  .combat:has(.relay) {
+    --ledge: 39dvh;
+  }
+}
+.field[data-room] .quest {
+  top: 2vh;
+  bottom: auto;
+  font-size: 17px;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .field[data-room] .quest {
+    top: calc(3vh + 64px);
+    font-size: 15px;
+  }
+}
+.field[data-room] .hint {
+  left: 2vw;
+  font-size: 18px;
+  max-width: 37vw;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .field[data-room] .quest {
+    max-width: 72vw;
+  }
+  .field[data-room] .action button {
+    font-size: 18px;
+  }
+}

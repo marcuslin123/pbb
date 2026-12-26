@@ -1,3 +1,4 @@
+let g;
 // Feet are the anchor for both the overworld and the combat stage.
 function asset(url) {
   const image = new Image();
@@ -25,6 +26,8 @@ function actor(ctx, id, x, y, size, flip = 1, pose = "idle", stride = 0) {
   ctx.beginPath();
   ctx.ellipse(0, 0, 30, 5, 0, 0, tau);
   ctx.fill();
+  if (pose === "idle" && !lowMotion.matches)
+    ctx.scale(1, 1 + Math.sin(performance.now() / 400 + id) * 0.025);
   const row = painted.indexOf(id),
     walk = pose === "walk",
     cast = pose === "cast",
@@ -124,6 +127,11 @@ function draw(now = performance.now()) {
     t = step ? clamp((now - step.start) / step.duration) : 1;
   let x = g.x - (step?.dx || 0) * (1 - t),
     y = g.y - (step?.dy || 0) * (1 - t);
+  if (g.room) {
+    drawRoom(c, w, h, x, y, t, now, label);
+    if (t < 1) fieldFrame = requestAnimationFrame(draw);
+    return;
+  }
   c.setTransform(
     2,
     0,
@@ -174,8 +182,28 @@ function draw(now = performance.now()) {
     c.fillStyle = color;
     c.fillText(txt, a, b);
   }
+  weather(c, x, y, now);
+  for (let a of patrols) {
+    actor(
+      c,
+      a.id,
+      a.x,
+      a.y,
+      23,
+      a.dir,
+      a.walk ? "walk" : "idle",
+      a.walk ? Math.sin(now / 115) : 0,
+    );
+    if (distance(a) < 38) label(a.x, a.y - 26, names[a.id], "#bcfff6");
+  }
+  for (let f of traces())
+    label(f.x, f.y - 10 + Math.sin(now / 280) * 2, "✦", "#ffde57");
   for (let p of list) {
-    if (p.id != null) actor(c, p.id, p.x, p.y, 25, p.x > x ? -1 : 1);
+    if (p.k != null) {
+      label(p.x, p.y - 20, "▾ " + p.label, "#a2ffec");
+      continue;
+    }
+    if (p.id != null) actor(c, p.id, p.x, p.y, 25, p.x > x ? -1 : 1, "idle");
     label(
       p.x,
       p.y - (p.id != null ? 29 : distance(p) < 27 ? 34 : 3),

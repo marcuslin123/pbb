@@ -47,8 +47,7 @@ function popup(title, msg, buttons) {
 }
 const levels = ["Story", "Classic", "Expert", "Hardcore"];
 const key = "pbb.exchange.1";
-let g,
-  unsafe = false,
+let unsafe = false,
   speed = 1;
 function read(k = key) {
   try {
@@ -223,7 +222,29 @@ function valid(s) {
     num(s.mode, 3) &&
     num(s.x, 1254) &&
     num(s.y, 1254) &&
-    walkable[indexAt(s.x, s.y)] &&
+    (s.room
+      ? num(s.room, 7) && roomFloor(s.room, s.x, s.y)
+      : walkable[indexAt(s.x, s.y)] || oldGround[indexAt(s.x, s.y)]) &&
+    (!s.notes || list(s.notes, 7, 6)) &&
+    (!s.secrets || list(s.secrets, 3, 2)) &&
+    (s.partner == null || num(s.partner, 2)) &&
+    (!s.bonds ||
+      (Array.isArray(s.bonds) &&
+        s.bonds.length === 3 &&
+        s.bonds.every((v) => num(v, 5)))) &&
+    (!b?.pair ||
+      (num(b.leader, 2) &&
+        s.team.some((t) => t.id === b.leader) &&
+        num(s.team[1]?.id, 2) &&
+        num(s.team[1].lv, 100) &&
+        num(s.team[1].hp) &&
+        b.foes.every(
+          (f) =>
+            fighters.includes(f.id) &&
+            num(f.lv, 100) &&
+            num(f.cap, 1000000) &&
+            num(f.hp),
+        ))) &&
     num(s.steps, 1e9) &&
     [0, 1, 2].includes(s.ending || 0) &&
     num(m?.id, 2) &&
@@ -282,6 +303,7 @@ function start(mode, id) {
 function resume(s = read() || read(key + ".bak")) {
   step = null;
   g = s;
+  initLife();
   for (let id of ["brand", "tools", "glow"]) $(id).hidden = true;
   map.hidden = false;
   draw();
@@ -292,9 +314,15 @@ function field() {
   save();
   let p = target(),
     n = nearby();
-  path = directions(p);
+  path = g.room ? [] : directions(p);
   draw();
-  let action = n ? (n.main ? "Meet " + names[n.id] : n.type) : "Map";
+  let action = n
+    ? n.main
+      ? "Meet " + names[n.id]
+      : n.k != null && n.label
+        ? "Enter " + n.label
+        : n.type
+    : "Map";
   show(
     "<div class=tag>" +
       place() +
@@ -305,11 +333,15 @@ function field() {
       "</small></div>" +
       btn("Menu", "menu()", "tag right") +
       "<div class=quest><div><small>" +
-      (p.main ? chapters[phase()] : "Optional · Walking route") +
+      (g.room
+        ? "Explore · " + place()
+        : p.main
+          ? chapters[phase()]
+          : "Optional · Walking route") +
       "</small>" +
-      p.label +
-      " · " +
-      (p.main ? names[p.id] : p.type) +
+      (g.room
+        ? "Exit through the south doorway"
+        : p.label + " · " + (p.main ? names[p.id] : p.type)) +
       "</div>" +
       btn("Map", "journal()", "next") +
       "</div><div class=hint>" +
@@ -327,17 +359,32 @@ function field() {
       "</div>",
     "field",
   );
+  if (g.room) ui.dataset.room = "yes";
+  else delete ui.dataset.room;
 }
 function move(dx, dy) {
   if (ui.className !== "field") return;
   dx *= cell;
   dy *= cell;
-  let offsets = [0, 5, -5, 10, -10];
-  let offset = offsets.find(
-    (d) => walkable[indexAt(g.x + dx + (dy ? d : 0), g.y + dy + (dx ? d : 0))],
+  let offsets = g.room || (dx && dy) ? [0] : [0, 5, -5];
+  let offset = offsets.find((d) =>
+    g.room
+      ? roomFloor(g.room, g.x + dx, g.y + dy)
+      : walkable[indexAt(g.x + dx + (dy ? d : 0), g.y + dy + (dx ? d : 0))],
   );
+  if (offset == null && dx && dy) {
+    if (
+      g.room
+        ? roomFloor(g.room, g.x + dx, g.y)
+        : walkable[indexAt(g.x + dx, g.y)]
+    )
+      return move(dx / cell, 0);
+    return move(0, dy / cell);
+  }
   if (offset == null) return;
-  if (dx) {
+  if (dx && dy) {
+    facing = Math.sign(dx);
+  } else if (dx) {
     facing = Math.sign(dx);
     dy = offset;
   } else dx = offset;
@@ -346,17 +393,27 @@ function move(dx, dy) {
   g.x += dx;
   g.y += dy;
   g.steps++;
+  if (g.room && g.y >= 360 && dy > 0) return cross();
+  if (!g.room && dy < 0) {
+    let door = [...entry(), ...traces().filter((p) => p.k === 6)].find(
+      (p) => Math.abs(p.x - g.x) <= 10 && p.y === g.y,
+    );
+    if (door) return cross(door.k);
+  }
   walkStep(dx, dy);
   field();
 }
 let heldKey, timer;
+const heldKeys = new Map();
 function stopWalk() {
   clearTimeout(timer);
   heldKey = null;
+  heldKeys.clear();
 }
 window.addEventListener("blur", stopWalk);
 document.addEventListener("keyup", (e) => {
-  if (e.key.toLowerCase() === heldKey) stopWalk();
+  heldKeys.delete(e.key.toLowerCase());
+  if (!heldKeys.size) stopWalk();
 });
 document.addEventListener("keydown", (e) => {
   let k = e.key.toLowerCase();
@@ -389,12 +446,19 @@ document.addEventListener("keydown", (e) => {
   if (dir) {
     e.preventDefault();
     if (e.repeat) return;
-    stopWalk();
+    heldKeys.set(k, dir);
+    clearTimeout(timer);
     heldKey = k;
     function walk() {
       if (ui.className !== "field") return stopWalk();
-      move(...dir);
-      timer = setTimeout(walk, 85 / speed);
+      let dx = 0,
+        dy = 0;
+      for (let [a, b] of heldKeys.values()) {
+        dx += a;
+        dy += b;
+      }
+      if (dx || dy) move(Math.sign(dx), Math.sign(dy));
+      if (heldKey) timer = setTimeout(walk, (dx && dy ? 120 : 85) / speed);
     }
     walk();
   }
@@ -410,6 +474,7 @@ window.onresize = () => {
   else if (g) draw();
 };
 titleScreen();
+requestAnimationFrame(ambient);
 function fighterBar(m) {
   const status = ["delayed", "mark", "mute", "summon", "dot"]
     .map((k, i) =>
@@ -434,13 +499,28 @@ function fighterBar(m) {
   );
 }
 function max(m) {
-  return m.cap ?? 60 + (m.lv - 5) * 3 + g.found.length * 3 + g.training * 2;
+  return (
+    m.cap ??
+    60 +
+      (m.lv - 5) * 3 +
+      g.found.length * 3 +
+      g.training * 2 +
+      g.secrets.length * 2 +
+      g.bonds[m.id] * 3
+  );
 }
-function battle() {
+function battle(pair = false) {
   let p = nearby();
   if (!p) return;
   let a = g.team[0],
-    id = p.j === 4 ? g.champion : p.id,
+    id =
+      p.j === 4
+        ? g.champion
+        : g.room === 7
+          ? 27
+          : g.room
+            ? shuffle(seconds)[0]
+            : p.id,
     lv =
       p.j === 4
         ? a.lv + g.streak
@@ -454,7 +534,7 @@ function battle() {
     i: p.i,
     j: p.j,
     turn: 0,
-    energy: 2,
+    energy: bells() ? 3 : 2,
     kit: 1,
     last: 5,
     lock: 0,
@@ -464,6 +544,7 @@ function battle() {
     intent: 0,
     msg: "Read the opponent’s intent before you commit.",
   };
+  if (pair) startPair();
   plan();
   fight();
 }
@@ -505,14 +586,16 @@ function fight() {
   $("bars").innerHTML =
     "<div>" +
     fighterBar(m) +
+    (b.pair ? reserveBar(g.team[1]) : "") +
     "</div><div class=round>" +
-    (b.i != null ? year(e.id) : "Practice") +
+    (b.pair ? "Tag team" : b.i != null ? year(e.id) : "Practice") +
     "<small>" +
     place() +
     " · Turn " +
     (b.turn + 1) +
     "</small></div><div>" +
     fighterBar(e) +
+    (b.pair ? reserveBar(b.foes[1]) : "") +
     "</div>";
   let intent = [
     "Quick strike",
@@ -541,7 +624,7 @@ function fight() {
     ["Delayed hit", "Summon for 3 turns", "Mark for Resonance"][m.id],
     ["Burst damage", "Domain · boost summons", "Detonate mark"][m.id],
     b.lock ? "Recovering" : "+2 CE · Reflect",
-    "Heal 40%",
+    g.notes.includes(4) ? "Heal 55%" : "Heal 40%",
   ];
   $("deck").innerHTML =
     "<div class=report><span>Energy " +
@@ -583,7 +666,16 @@ function fight() {
           "</small></button>",
       )
       .join("") +
-    "</div>";
+    "</div>" +
+    (b.pair && g.team[1]?.hp
+      ? b.energy
+        ? btn(
+            "Tag · " + names[g.team[1].id] + " · 1 energy",
+            "tagIn()",
+            "relay",
+          )
+        : "<button disabled class=relay>Tag · Needs 1 energy</button>"
+      : "");
   drawArena();
 }
 function allowed(b, n) {
@@ -631,7 +723,10 @@ function resolveTurn(n) {
   }
   if (n === 4) {
     b.kit--;
-    m.hp = Math.min(max(m), m.hp + Math.ceil(max(m) * 0.4));
+    m.hp = Math.min(
+      max(m),
+      m.hp + Math.ceil(max(m) * (g.notes.includes(4) ? 0.55 : 0.4)),
+    );
     tag = "Healed";
   }
   if (n < 3 && b.prior === n && !read && b.turn >= 3 && g.mode > 0) {
@@ -653,7 +748,12 @@ function resolveTurn(n) {
     incoming = b.power;
     tag = "Guard pierced";
   }
-  if (hit) hit += Math.floor((m.lv - 5) * 0.65) + g.training;
+  if (hit)
+    hit +=
+      Math.floor((m.lv - 5) * 0.65) +
+      g.training +
+      g.bonds[m.id] +
+      (g.notes.includes(6) ? 2 : 0);
   if (b.echo) {
     if (m.id === 0) hit += 9;
     if (m.id === 1) hit += n === 2 ? 15 : 5;
@@ -689,7 +789,8 @@ async function turn(n) {
     let incoming = resolveTurn(n);
     if (incoming || n === 3)
       await animateMove(e.id, m.id, [-1, 0, 1, 0][b.intent], true);
-    if (m.hp && e.hp) {
+    if (b.pair) relayAfterHit();
+    if (g.team[0].hp && b.foes[0].hp) {
       plan();
       fight();
       if (fxMode !== 2 && !lowMotion.matches) {
@@ -710,6 +811,11 @@ async function turn(n) {
     }
     let win = !!m.hp,
       p = phase();
+    if (b.pair) {
+      if (win) g.bonds[g.partner] = Math.min(5, g.bonds[g.partner] + 1);
+      g.team = [g.team.find((a) => a.id === b.leader)];
+      m = g.team[0];
+    }
     delete g.battle;
     if (!win && g.mode === 3) {
       localStorage.removeItem(key);
@@ -732,6 +838,7 @@ async function turn(n) {
       )[0];
     }
     if (win) {
+      if (g.room === 7) g.sentinel = true;
       g.pin = null;
       if (b.i != null) {
         g.wins.push(b.i);
@@ -742,6 +849,11 @@ async function turn(n) {
         msg += " " + g.training + "/3 training points.";
       }
     }
+    if (g.room === 7 && win)
+      msg =
+        "The guardian sinks into the water. Open the chest by the waterfall.";
+    if (b.pair && win)
+      msg += " " + names[g.partner] + " · Bond " + g.bonds[g.partner] + "/5";
     m.hp = max(m);
     save();
     draw();

@@ -15,6 +15,8 @@ function cycleEffects() {
   } catch {}
 }
 function stage() {
+  if (g.room === 1) return 17;
+  if (g.room === 7) return 18;
   return g.y < 210
     ? 14
     : g.y > 900 && g.x > 400
@@ -59,7 +61,7 @@ function scene(i) {
   if (!scenery.has(i)) scenery.set(i, asset("fx/scene" + i + ".webp"));
   return scenery.get(i);
 }
-for (let i of [8, 9, 10]) scene(i);
+for (let i of [8, 9, 10, 17, 18]) scene(i);
 function skipFX() {
   finishShot?.();
 }
