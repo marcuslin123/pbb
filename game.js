@@ -20,6 +20,7 @@ function btn(label, fn, cls = "") {
   );
 }
 function show(html, mode = "modal") {
+  if (mode !== "field") stopWalk();
   ui.className = mode;
   delete ui.dataset.area;
   ui.innerHTML = mode === "modal" ? "<section>" + html + "</section>" : html;
@@ -45,61 +46,10 @@ function popup(title, msg, buttons) {
   );
 }
 const levels = ["Story", "Classic", "Expert", "Hardcore"];
-const key = "pbb.jjk.1";
+const key = "pbb.exchange.1";
 let g,
   unsafe = false,
   speed = 1;
-function valid(s) {
-  const num = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
-  const mon = (m) =>
-    m &&
-    fighters.includes(m.id) &&
-    num(m.lv, 1, 100) &&
-    num(m.hp, 0, 999) &&
-    num(m.xp, 0, 999) &&
-    num(m.item, 0, 2) &&
-    ["delayed", "dot", "ward", "focus", "mark", "summon", "mute"].every(
-      (k) => m[k] === undefined || num(m[k], 0, 999),
-    );
-  return (
-    s &&
-    (!s.ending || num(s.ending, 1, 3)) &&
-    s.version === 2 &&
-    num(s.zone, 0, 16) &&
-    num(s.cleared, 0, 16) &&
-    (s.route === undefined || typeof s.route === "boolean") &&
-    (!s.route || (s.zone < 16 && !s.cave)) &&
-    [s.leads, s.caches].every(
-      (arr) =>
-        arr === undefined ||
-        (Array.isArray(arr) && arr.every((n) => num(n, 0, 15))),
-    ) &&
-    num(s.x, 0, s.route ? 55 : 29) &&
-    num(s.y, 0, s.route ? 31 : 17) &&
-    num(s.mode, 0, 3) &&
-    num(s.steps, 0, 1e9) &&
-    num(s.contacts, 0, 1e6) &&
-    num(s.streak, 0, 1e6) &&
-    Array.isArray(s.team) &&
-    s.team.length &&
-    s.team.length <= 6 &&
-    s.team.every(mon) &&
-    s.team[0].hp > 0 &&
-    Array.isArray(s.box) &&
-    s.box.every(mon) &&
-    Array.isArray(s.seals) &&
-    s.seals.every(Number.isInteger) &&
-    (!s.battle ||
-      (["wild", "gym", "tower", "rival", "legend"].includes(s.battle.kind) &&
-        Array.isArray(s.battle.foes) &&
-        s.battle.foes.every(mon) &&
-        s.battle.foes.length &&
-        num(s.battle.turn, 0, 1e8) &&
-        num(s.battle.energy, 0, 5) &&
-        num(s.battle.kit, 0, 2) &&
-        s.battle.foes[0].hp > 0))
-  );
-}
 function read(k = key) {
   try {
     let s = JSON.parse(localStorage.getItem(k));
@@ -149,7 +99,7 @@ function titleScreen() {
       ) +
       btn(icon("load") + "Load Save", "saves()") +
       btn(icon("gear") + "Settings", "settings()") +
-      '<a href="duskbound/">Original game · Duskbound ↗</a>' +
+      '<a href="midnight/index.html">Midnight Veil · Old saves ↗</a><a href="duskbound/">Duskbound ↗</a>' +
       "</div>",
     "title",
   );
@@ -174,7 +124,11 @@ function saves() {
   popup(
     "Save files",
     s
-      ? towns[s.zone] + " · " + s.cleared + " cleared · " + levels[s.mode]
+      ? names[s.team[0].id] +
+          " · " +
+          s.wins.length +
+          " cleared · " +
+          levels[s.mode]
       : "No current save in this browser.",
     (s ? btn("Continue", "resume()") + btn("Export", "download()") : "") +
       (b ? btn("Previous autosave", "restore()") : "") +
@@ -210,7 +164,7 @@ function download() {
   a.href = URL.createObjectURL(
     new Blob([JSON.stringify(g || read())], { type: "application/json" }),
   );
-  a.download = "Midnight-Veil-" + Date.now() + ".json";
+  a.download = "Exchange-" + Date.now() + ".json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
@@ -224,25 +178,24 @@ function setup() {
     return;
   popup(
     "Choose difficulty",
-    "Story gives you gentler battles. Expert raises enemy strength. Hardcore adds permanent loss for fallen sorcerers and a restart on defeat.",
+    "Story gives you gentler battles. Expert raises enemy strength. Hardcore adds a full restart on defeat.",
     levels
       .map((x, i) => btn(x, "intro(" + i + ")", i === 1 ? "gold" : ""))
       .join("") + btn("Back", "titleScreen()"),
   );
 }
-
 function intro(mode) {
   popup(
-    "00:00 · The last train",
+    "Tokyo × Kyoto",
     pic(71) +
-      "<br>“A train vanished under Shibuya. Now every passenger is calling from the same number. Mine.”<br><small> Satoru Gojo </small>",
-    btn("Accept mission", "choose(" + mode + ")", "gold"),
+      "<br>“Welcome to the Exchange Event. First-years can enter the singles bracket this year. Meet me in the courtyard for your draw.”<br><small> Satoru Gojo </small>",
+    btn("Enter the games", "choose(" + mode + ")", "gold"),
   );
 }
 function choose(mode) {
   popup(
     "Choose your first-year",
-    "Your mission is to rescue the passengers. Choose who will lead the search.",
+    "Yuji hits twice. Megumi summons allies. Nobara builds a lethal combo.",
     [0, 1, 2]
       .map((id) =>
         btn(
@@ -255,144 +208,114 @@ function choose(mode) {
   );
 }
 const roll = (n) => Math.floor(Math.random() * n);
-function max(m) {
-  return 22 + 4 * m.lv;
-}
-function create(id, lv) {
-  let m = { id, lv: Math.min(lv, 100), xp: 0, item: 0 };
-  m.hp = max(m);
-  return m;
+function valid(s) {
+  let num = (v, n = 99999) => Number.isInteger(v) && v >= 0 && v <= n;
+  let list = (arr, n, max) =>
+    Array.isArray(arr) &&
+    arr.length <= n &&
+    arr.every((v) => num(v, max)) &&
+    new Set(arr).size === arr.length;
+  let b = s?.battle,
+    m = s?.team?.[0],
+    e = b?.foes?.[0];
+  return (
+    s?.version === 3 &&
+    num(s.mode, 3) &&
+    num(s.x, 1254) &&
+    num(s.y, 1254) &&
+    walkable[indexAt(s.x, s.y)] &&
+    num(s.steps, 1e9) &&
+    [0, 1, 2].includes(s.ending || 0) &&
+    num(m?.id, 2) &&
+    num(m.lv, 100) &&
+    num(m.hp) &&
+    m.cap == null &&
+    list(s.wins, 10, 10) &&
+    list(s.found, 3, 2) &&
+    num(s.training, 3) &&
+    num(s.streak) &&
+    num(s.best) &&
+    s.draw?.length === 11 &&
+    s.draw.every((v) => fighters.includes(v)) &&
+    s.rivals?.length === 3 &&
+    s.rivals.every((v) => fighters.includes(v)) &&
+    fighters.includes(s.champion) &&
+    (!b ||
+      (fighters.includes(e?.id) &&
+        num(e.hp) &&
+        num(e.cap, 1000000) &&
+        num(e.lv, 100) &&
+        num(b.turn) &&
+        num(b.energy, 6) &&
+        num(b.intent, 3) &&
+        num(b.lock, 1) &&
+        num(b.kit, 1) &&
+        num(b.echo, 3) &&
+        num(b.last, 5) &&
+        num(b.prior, 5) &&
+        num(b.power, 999) &&
+        typeof b.msg === "string" &&
+        !/[<>]/.test(b.msg)))
+  );
 }
 function start(mode, id) {
+  let a = shuffle(seconds),
+    b = shuffle(thirds);
   g = {
-    version: 2,
+    version: 3,
     mode,
-    zone: 0,
-    cleared: 0,
-    x: 8,
-    y: 9,
+    x: 615,
+    y: 600,
     steps: 0,
-    team: [create(id, 5)],
-    box: [],
-    contacts: 8,
-    seals: [],
+    wins: [],
+    found: [],
+    training: 0,
     streak: 0,
+    best: 0,
+    team: [{ id, lv: 5, hp: 60 }],
+    draw: [71, ...a.slice(0, 4), ...b.slice(0, 4), 26, 71],
+    rivals: a.slice(4),
+    champion: b[4],
   };
   resume(g);
 }
 function resume(s = read() || read(key + ".bak")) {
   step = null;
   g = s;
-  g.leads ??= [];
-  g.caches ??= [];
-  if (g.zone > 0) g.briefed = true;
   for (let id of ["brand", "tools", "glow"]) $(id).hidden = true;
   map.hidden = false;
   draw();
   if (g.battle) fight();
   else field();
 }
-function night() {
-  return Math.floor(g.steps / 100) % 2 === 1;
-}
-function rain() {
-  return (Math.floor(g.steps / 60) + g.zone) % 4 === 2;
-}
-function tile(x, y) {
-  if (g.route) return trailTile(x, y);
-  if (x < 0 || x > 29 || y < 0 || y > 17) return "tree";
-  if (g.cave) {
-    if (x === 14 && y === 15) return "hole";
-    if (x === 14 && y === 4) return "star";
-    if (
-      x < 2 ||
-      x > 27 ||
-      y < 3 ||
-      y > 15 ||
-      (y === 8 && x > 7 && x < 21 && x !== 15)
-    )
-      return "tree";
-    return x < 10 || x > 18 ? "grass" : "road";
-  }
-  if (y === 9 || y === 10) return "road";
-  if (x === 27 && y === 3) return "hole";
-  if (x < 2 || x > 27 || y < 2 || y > 15) return "tree";
-  if (x === 19 || x === 20) return "water";
-  if (x === 16 && y === 8) return "npc";
-  for (let [cx, cy, t] of [
-    [6, 6, "heal"],
-    [14, 6, "gym"],
-    [24, 6, "tower"],
-  ]) {
-    if (x === cx && y === cy) return t;
-    if (Math.abs(x - cx) <= 2 && y <= cy && y >= cy - 3) return "wall";
-    if (x === cx && y > cy && y < 9) return "road";
-  }
-  if ((y >= 12 && (x < 12 || x > 20)) || (x >= 21 && x !== 24 && y === 8))
-    return "grass";
-  if (y === 15 && x >= 12 && x < 17) return "tree";
-  return "field";
-}
-function nearby() {
-  for (let [a, b] of [
-    [0, 0],
-    [0, -1],
-    [0, 1],
-    [1, 0],
-    [-1, 0],
-  ]) {
-    let t = tile(g.x + a, g.y + b);
-    if (
-      [
-        "gym",
-        "tower",
-        "npc",
-        "heal",
-        "hole",
-        "star",
-        "witness",
-        "cache",
-      ].includes(t)
-    )
-      return t;
-  }
-  if (tile(g.x, g.y) === "grass") return "grass";
-}
 function field() {
   save();
-  planTrail();
+  let p = target(),
+    n = nearby();
+  path = directions(p);
   draw();
-  let n = nearby(),
-    hint = {
-      gym: g.zone ? "Mission" : "Archive",
-      npc: "Talk to " + names[guide()],
-      witness: "Interview",
-      cache: "Search case",
-      grass: "Optional patrol",
-      tower: "Optional duel",
-      heal: "Rest & refill",
-      hole: g.cave ? "Leave cave" : "Explore",
-      star: "Touch relic",
-    }[n];
+  let action = n ? (n.main ? "Meet " + names[n.id] : n.type) : "Map";
   show(
     "<div class=tag>" +
       place() +
-      " · " +
-      (rain() ? "Rain" : night() ? "Night" : "Day") +
       "<br><small>" +
       (unsafe
-        ? "Save failed • Export now"
-        : (g.zone < 9 ? "Tokyo" : "Colony") +
-          " · " +
-          g.cleared +
-          "/16 cleared") +
+        ? "Save failed · Export now"
+        : names[g.team[0].id] + " · Lv " + g.team[0].lv) +
       "</small></div>" +
       btn("Menu", "menu()", "tag right") +
-      tracker() +
-      "<div class=hint>" +
-      (hint
-        ? btn("E · " + hint, "act()", "gold")
-        : "WASD / ↑↓←→ &nbsp; Move　 E &nbsp; Interact　 Esc &nbsp; Menu") +
+      "<div class=quest><div><small>" +
+      (p.main ? chapters[phase()] : "Optional · Walking route") +
+      "</small>" +
+      p.label +
+      " · " +
+      (p.main ? names[p.id] : p.type) +
+      "</div>" +
+      btn("Map", "journal()", "next") +
+      "</div><div class=hint>" +
+      (n
+        ? btn("E · " + action, "act()", "gold")
+        : "WASD / Arrows　Move　　 E　Interact　　 M　Map") +
       "</div><div class=pad><span></span>" +
       btn("↑", "if(!event.detail)move(0,-1)") +
       "<span></span>" +
@@ -400,67 +323,41 @@ function field() {
       btn("↓", "if(!event.detail)move(0,1)") +
       btn("→", "if(!event.detail)move(1,0)") +
       '</div><div class="pad action">' +
-      btn(hint || "Journal", hint ? "act()" : "journal()", "gold") +
+      btn(action, "act()", "gold") +
       "</div>",
     "field",
   );
-  if (g.y >= (g.route ? 21 : 12)) ui.dataset.area = "south";
-  else if (g.y <= (g.route ? 10 : 6)) ui.dataset.area = "north";
-}
-function notice(t, msg) {
-  popup(t, msg, btn("Continue", "field()", "gold"));
 }
 function move(dx, dy) {
   if (ui.className !== "field") return;
-  let x = g.x + dx,
-    y = g.y + dy;
-  const width = g.route ? 56 : 30;
-  if (x < 0 || x >= width) {
-    if (g.cave) return;
-    if (g.route) {
-      if (dx > 0 && !routeDone())
-        return notice("Curtain across the road", objective().goal);
-      if (dx > 0) g.zone++;
-      g.route = false;
-      x = dx > 0 ? 0 : 29;
-      y = 9;
-    } else {
-      if (dx < 0 && !g.zone)
-        return notice(
-          "Campus gate",
-          "Follow the gold trail to your next objective.",
-        );
-      if (dx > 0 && g.zone === 16)
-        return notice("Last stop", "The tracks end here.");
-      if (dx > 0 && !g.zone && !g.briefed && !g.cleared)
-        return notice(
-          "Before leaving",
-          "Walk up to Ijichi and press E to take the assignment.",
-        );
-      if (dx > 0 && g.zone > g.cleared)
-        return notice(
-          "Road closed",
-          "Clear the red torii gate to lift the curtain.",
-        );
-      if (dx < 0) g.zone--;
-      g.route = true;
-      x = dx > 0 ? 0 : 55;
-      y = 16;
-    }
-    step = null;
-    Object.assign(g, { x, y });
-    g.steps++;
-    return field();
-  }
-  let t = tile(x, y);
-  if (!["road", "grass", "field", "hole", "star"].includes(t)) return;
-  walkStep(dx, dy);
-  Object.assign(g, { x, y });
+  dx *= cell;
+  dy *= cell;
+  let offsets = [0, 5, -5, 10, -10];
+  let offset = offsets.find(
+    (d) => walkable[indexAt(g.x + dx + (dy ? d : 0), g.y + dy + (dx ? d : 0))],
+  );
+  if (offset == null) return;
+  if (dx) {
+    facing = Math.sign(dx);
+    dy = offset;
+  } else dx = offset;
+  if (dy < 0 && Math.abs(dx) < Math.abs(dy)) facing = 0;
+  else if (!facing) facing = 1;
+  g.x += dx;
+  g.y += dy;
   g.steps++;
-
+  walkStep(dx, dy);
   field();
 }
-let last = 0;
+let heldKey, timer;
+function stopWalk() {
+  clearTimeout(timer);
+  heldKey = null;
+}
+window.addEventListener("blur", stopWalk);
+document.addEventListener("keyup", (e) => {
+  if (e.key.toLowerCase() === heldKey) stopWalk();
+});
 document.addEventListener("keydown", (e) => {
   let k = e.key.toLowerCase();
   if (playing) {
@@ -489,349 +386,30 @@ document.addEventListener("keydown", (e) => {
     arrowright: [1, 0],
     d: [1, 0],
   }[k];
-  if (dir && (!e.repeat || Date.now() - last > 140 / speed)) {
-    last = Date.now();
-    move(...dir);
+  if (dir) {
+    e.preventDefault();
+    if (e.repeat) return;
+    stopWalk();
+    heldKey = k;
+    function walk() {
+      if (ui.className !== "field") return stopWalk();
+      move(...dir);
+      timer = setTimeout(walk, 85 / speed);
+    }
+    walk();
   }
   if (!e.repeat && ["e", " ", "enter"].includes(k)) {
     e.preventDefault();
     act();
   }
-  if (k === "escape" || k === "m") menu();
+  if (k === "escape") menu();
+  if (k === "m") journal();
 });
 window.onresize = () => {
   if (g?.battle) drawArena();
   else if (g) draw();
 };
 titleScreen();
-function heal(m) {
-  m.hp = max(m);
-}
-function owned(id) {
-  return [...g.team, ...g.box].some((m) => m.id === id);
-}
-function recruit(id, lv) {
-  if (owned(id)) return "";
-  let group = g.team.length < 6 ? g.team : g.box;
-  group.push(create(id, lv));
-  return (
-    "<br>" +
-    names[id] +
-    " joined your " +
-    (group === g.team ? "squad" : "reserves") +
-    "!"
-  );
-}
-function patrol() {
-  let pool = fighters.filter((id) => ![3, 8, 29, 71].includes(id));
-  let local =
-    g.zone === 0
-      ? [0, 1, 2, 5, 6]
-      : Array.from(
-          { length: 6 },
-          (_, i) =>
-            pool[
-              (g.zone * 4 + i + (night() ? 6 : 0) + (rain() ? 3 : 0)) %
-                pool.length
-            ],
-        );
-  let id = !roll(45)
-    ? [3, 7, 11, 68][roll(4)]
-    : g.cave || !roll(6)
-      ? pool[roll(pool.length)]
-      : local[roll(local.length)];
-  battle("wild", [create(id, 3 + g.zone * 2 + roll(3))]);
-}
-function guide() {
-  return [37, 36, 38, 45, 46, 47, 60, 62, 63, 64, 65, 56, 70, 37, 36, 38, 71][
-    g.zone
-  ];
-}
-function act() {
-  let z = g.zone,
-    lv = 4 + 2 * z;
-  switch (nearby()) {
-    case "witness":
-      return questionWitness();
-    case "cache":
-      return openCache();
-    case "grass":
-      return patrol();
-    case "heal":
-      [...g.team, ...g.box].forEach(heal);
-      g.contacts = Math.max(8, g.contacts);
-      save();
-      return notice(
-        "Shoko’s clinic",
-        pic(36) +
-          "<br>Your squad and reserves recovered. Your binding vows are restocked.",
-      );
-    case "gym":
-      if (!z) return archive();
-      if (z <= g.cleared) return notice("Curtain lifted", story[z]);
-      return missionBrief();
-    case "tower":
-      return popup(
-        "Battle Tower · Optional",
-        "Streak · " +
-          g.streak +
-          "<br>Each win raises the next opponent’s level. Your partner acts automatically in doubles.",
-        btn("Solo", "tower(1)", "gold") +
-          (g.team.filter((m) => m.hp).length > 1
-            ? btn("Doubles", "tower(2)")
-            : "") +
-          btn("Leave", "field()"),
-      );
-    case "npc":
-      if (!z && !g.cleared && !g.briefed) return briefing();
-      return popup(
-        names[guide()],
-        pic(guide()) +
-          "<br>" +
-          objective().goal +
-          "<br><br><small>Optional · The clinic heals your team. DUEL is for training. Find seals in three tunnels behind the duel rings to reach Gojo.</small>",
-
-        btn("Move on", "field()", "gold"),
-      );
-    case "hole":
-      step = null;
-      Object.assign(
-        g,
-        g.cave ? { x: 27, y: 4, cave: false } : { x: 14, y: 14, cave: true },
-      );
-      return field();
-    case "star":
-      if (g.seals.includes(z))
-        return notice("Empty pedestal", "This seal is already yours.");
-      if (g.seals.length === 2) return battle("legend", [create(71, lv + 2)]);
-      g.seals.push(z);
-      save();
-      return notice(
-        "Platform seal",
-        "The seal shows Gojo holding a door open. Collect three in different tunnels. " +
-          g.seals.length +
-          " found.",
-      );
-    default:
-      journal();
-  }
-}
-function mission() {
-  if (nearby() !== "gym" || g.zone !== g.cleared + 1) return;
-  let z = g.zone,
-    lv = 4 + z * 2;
-  let ids =
-    z < 4 ? [] : z < 11 ? [bosses[z - 1]] : [bosses[z - 2], bosses[z - 1]];
-  battle("gym", [
-    ...ids.map((id) => create(id, lv - 3)),
-    create(bosses[z], lv),
-  ]);
-}
-function tower(count) {
-  g.team.sort((a, b) => Number(!a.hp) - Number(!b.hp));
-  battle(
-    "tower",
-    g.team
-      .slice(0, count)
-      .map((m) => create(fighters[roll(fighters.length)], m.lv + g.streak)),
-    count === 2,
-  );
-}
-function menu() {
-  let goal = objective().goal;
-  popup(
-    place(),
-    goal +
-      "<br><small>" +
-      levels[g.mode] +
-      " · " +
-      g.contacts +
-      " vows · " +
-      g.seals.length +
-      " seals · " +
-      (unsafe ? "Save failed! Export now." : "Autosaved") +
-      "</small>",
-    btn("Squad", "party()", "gold") +
-      btn("Journal", "journal()") +
-      btn("Archive", "archive()") +
-      btn("World map", "atlas()") +
-      btn("Export save", "download()") +
-      btn("Title", "titleScreen()") +
-      btn("Resume", "field()"),
-  );
-}
-function journal() {
-  show(
-    "<h2>The last train</h2><p>Find the 103 missing passengers and break the curse under Shibuya.</p>" +
-      tracker() +
-      '<p class="guide">Follow the gold trail on foot. Walk beside witnesses and press E or tap Interview. Take the other fork to look for supplies. The red torii starts each mission. The clinic restores HP and binding vows. Duels and violet grass are optional training. In the grass, press E or tap Optional patrol to seek allies. Explore three different tunnels behind the duel rings for Gojo’s key.</p>' +
-      btn("Resume", "field()", "gold") +
-      btn("Menu", "menu()") +
-      story
-        .slice(1, g.cleared + 1)
-        .reverse()
-        .map(
-          (entry, i) =>
-            "<details><summary>✓ " +
-            (g.cleared - i) +
-            " · " +
-            cases[g.cleared - i][0] +
-            "</summary><p>" +
-            entry +
-            "</p></details>",
-        )
-        .join(""),
-  );
-}
-function archive() {
-  show(
-    "<h2>Character archive</h2><p>" +
-      (g.team.length + g.box.length) +
-      " / " +
-      fighters.length +
-      " fighters recruited · " +
-      (names.length - fighters.length) +
-      " supporting roles</p>" +
-      btn("Back", "menu()") +
-      '<div class="grid">' +
-      names
-        .map((name, id) =>
-          btn(
-            pic(id) +
-              name +
-              "<small>" +
-              (owned(id)
-                ? "Squad ✓"
-                : fighters.includes(id)
-                  ? "Echo"
-                  : "Support") +
-              "</small>",
-            "bio(" + id + ")",
-            "pick",
-          ),
-        )
-        .join("") +
-      "</div>",
-  );
-}
-function bio(id) {
-  popup(
-    names[id],
-    pic(id) +
-      "<br>" +
-      profiles[id]
-        .map(
-          ([label, fx]) =>
-            label + (fx ? "<br><small>" + effects[fx] + "</small>" : ""),
-        )
-        .join("<br>"),
-    (fighters.includes(id)
-      ? profiles[id]
-          .map(([label], slot) =>
-            btn("▶ " + label, "preview(" + id + "," + slot + ")", "gold"),
-          )
-          .join("")
-      : "") +
-      btn("Archive", "archive()") +
-      btn("Menu", "menu()"),
-  );
-}
-function party() {
-  const cards = (group, fn) =>
-    '<div class="grid">' +
-    group
-      .map((m, i) =>
-        btn(
-          pic(m.id) +
-            names[m.id] +
-            "<small>Lv " +
-            m.lv +
-            " · " +
-            m.hp +
-            "/" +
-            max(m) +
-            " HP</small>",
-          fn + "(" + i + ")",
-          "pick",
-        ),
-      )
-      .join("") +
-    "</div>";
-  show(
-    "<h2>Squad</h2>" +
-      btn("Back", "menu()") +
-      cards(g.team, "details") +
-      (g.box.length
-        ? "<p>Reserves · Tap to exchange with lead</p>" + cards(g.box, "swap")
-        : ""),
-  );
-}
-function swap(i) {
-  if (g.box[i].hp) {
-    [g.team[0], g.box[i]] = [g.box[i], g.team[0]];
-    save();
-  }
-  party();
-}
-function details(i) {
-  let m = g.team[i];
-  popup(
-    names[m.id],
-    pic(m.id) +
-      "<br>Level " +
-      m.lv +
-      " · " +
-      m.xp +
-      "/3 XP<br>" +
-      profiles[m.id]
-        .map(([label, fx]) => label + "<br><small>" + effects[fx] + "</small>")
-        .join("<br>") +
-      "<br>Gear · " +
-      ["None", "Gauntlets (+2 hit)", "Vest (−2 taken)"][m.item],
-    (m.hp ? btn("Lead", "lead(" + i + ")", "gold") : "") +
-      btn("Gear", "gear(" + i + ")") +
-      btn("Back", "party()"),
-  );
-}
-function gear(i) {
-  let m = g.team[i];
-  m.item = (m.item + 1) % 3;
-  save();
-  details(i);
-}
-function lead(i) {
-  g.team.unshift(g.team.splice(i, 1)[0]);
-  save();
-  party();
-}
-const effects = {
-  delay: "Strike twice, with a second hit next turn.",
-  burst: "Heavy finishing blow.",
-  summon: "An ally attacks for three turns.",
-  domain: "Crush the target and stop their next action.",
-  mark: "Mark the target to amplify the next hit.",
-  link: "Consume a mark for triple damage.",
-  block: "Block the next hit and counter.",
-  smash: "Heavy impact.",
-  cut: "Ignore the target’s guard.",
-  bind: "Prevent the next action.",
-  copy: "Use the enemy’s first technique.",
-  cancel: "Seal the next two enemy techniques.",
-  swap: "Evade and switch with a ready partner.",
-  guard: "Strike and halve incoming damage.",
-  boost: "Boost your next two hits.",
-  jackpot: "Restore HP with a chance of full recovery.",
-  drain: "Recover half the damage dealt.",
-  venom: "Poison for three rounds.",
-};
-function battle(kind, foes, pair = false) {
-  g.battle = { kind, foes, turn: 0, energy: 2, kit: 2, pair };
-  draw();
-  fight();
-}
-function chance(e) {
-  return Math.round(100 * (0.12 + 0.92 * (1 - e.hp / max(e))));
-}
 function fighterBar(m) {
   const status = ["delayed", "mark", "mute", "summon", "dot"]
     .map((k, i) =>
@@ -855,323 +433,329 @@ function fighterBar(m) {
     "</small></div>"
   );
 }
-function fight(msg = "") {
+function max(m) {
+  return m.cap ?? 60 + (m.lv - 5) * 3 + g.found.length * 3 + g.training * 2;
+}
+function battle() {
+  let p = nearby();
+  if (!p) return;
+  let a = g.team[0],
+    id = p.j === 4 ? g.champion : p.id,
+    lv =
+      p.j === 4
+        ? a.lv + g.streak
+        : p.main
+          ? a.lv + (phase() > 4 ? 2 : 1)
+          : a.lv;
+  a.hp = max(a);
+  let cap = 72 + (lv - 5) * 7 + (p.i === 9 ? 15 : 0);
+  g.battle = {
+    foes: [{ id, lv, cap, hp: cap }],
+    i: p.i,
+    j: p.j,
+    turn: 0,
+    energy: 2,
+    kit: 1,
+    last: 5,
+    lock: 0,
+    echo: 0,
+    prior: 5,
+    power: 0,
+    intent: 0,
+    msg: "Read the opponent’s intent before you commit.",
+  };
+  plan();
+  fight();
+}
+function plan() {
+  let b = g.battle,
+    e = b.foes[0],
+    prev = b.intent;
+  // Brawlers threaten finishers, technicians bait attacks, ranged fighters punish counters.
+  let fav = [4, 6, 12, 20, 26].includes(e.id)
+    ? 2
+    : [5, 7, 13, 21].includes(e.id)
+      ? 1
+      : 3;
+  let pool = [0, 0, 0, 1, 2, 3, fav, fav].filter((n) => n !== prev || n === 0);
+  if (b.last === 0) pool.push(1, 1);
+  if (b.last === 3) pool.push(3, 3, 2);
+  if (b.last === 1 || b.last === 2) pool.push(0, 2);
+  b.intent = pool[roll(pool.length)];
+  if (b.turn === 0) b.intent = fav;
+  b.power = Math.round(
+    ((b.i === 9 && e.hp <= max(e) / 2 ? 5 : 0) +
+      [14, 8, 26, 16][b.intent] +
+      (e.lv - 5) * 1.1 +
+      Math.max(0, b.turn - 7) * 3) *
+      [0.65, 1, 1.22, 1.32][g.mode],
+  );
+}
+function fight() {
   save();
-  const b = g.battle,
+  let b = g.battle,
     m = g.team[0],
-    e = b.foes[0];
-  const title = {
-    wild: "Patrol",
-    gym: "Mission " + g.zone,
-    tower: "Duel ring",
-    legend: "The third seal",
-  }[b.kind];
-  const skills = profiles[m.id]
-    .map(([label, fx], i) => {
-      const cost = i ? 4 : 2;
-      return (
-        "<button " +
-        (b.energy < cost || m.mute ? "disabled" : "") +
-        ' onclick="turn(' +
-        (i + 1) +
-        ')">' +
-        label +
-        " · " +
-        cost +
-        "<small>" +
-        effects[fx] +
-        "</small></button>"
-      );
-    })
-    .join("");
-  const options =
-    (b.kind === "wild"
-      ? (!owned(e.id) && g.contacts
-          ? btn(
-              "Recruit " +
-                Math.min(100, chance(e)) +
-                "% · " +
-                g.contacts +
-                " vows",
-              "turn(4)",
-            )
-          : "") + btn("Retreat", "retreat()")
-      : "") +
-    g.team
-      .slice(1)
-      .map((a, i) =>
-        a.hp ? btn("↔ " + names[a.id], "turn(" + (5 + i) + ")") : "",
-      )
-      .join("");
-  const info =
+    e = b.foes[0],
+    k = b.intent;
+  if (ui.className !== "combat")
+    show(
+      '<canvas id="stage"></canvas><div id="bars"></div><div id="deck"></div>',
+      "combat",
+    );
+  $("bars").innerHTML =
     "<div>" +
     fighterBar(m) +
-    (b.pair && g.team[1]?.hp ? fighterBar(g.team[1]) : "") +
-    '</div><div class="round">' +
-    title +
+    "</div><div class=round>" +
+    (b.i != null ? year(e.id) : "Practice") +
     "<small>" +
     place() +
     " · Turn " +
     (b.turn + 1) +
     "</small></div><div>" +
     fighterBar(e) +
-    (b.pair && b.foes[1] ? fighterBar(b.foes[1]) : "") +
     "</div>";
-  const controls =
-    '<div class="report"><span>Momentum ' +
+  let intent = [
+    "Quick strike",
+    "Guard",
+    profiles[e.id][1][0],
+    profiles[e.id][0][0],
+  ][k];
+  let tip = [
+    "A quick hit. Strike builds energy.",
+    "Techniques shatter guard. Strike gets punished.",
+    "Heavy hit. Counter to reflect it.",
+    "Feint. Strike interrupts it. Counter takes double.",
+  ][k];
+  if (b.i === 9 && k === 3)
+    tip = "Root drain · Strike to prevent 10 HP recovery.";
+  if (b.i === 8 && k === 0 && e.hp <= max(e) / 2)
+    tip = "Second wind · Quick hits pierce Counter.";
+  let labels = [
+    "Strike",
+    ...profiles[m.id].map((a) => a[0]),
+    "Counter",
+    "Medkit × " + b.kit,
+  ];
+  let help = [
+    "+2 CE · Interrupt",
+    ["Delayed hit", "Summon for 3 turns", "Mark for Resonance"][m.id],
+    ["Burst damage", "Domain · boost summons", "Detonate mark"][m.id],
+    b.lock ? "Recovering" : "+2 CE · Reflect",
+    "Heal 40%",
+  ];
+  $("deck").innerHTML =
+    "<div class=report><span>Energy " +
     b.energy +
-    "/5</span><span>" +
-    (msg || "Choose your move.") +
+    "/6</span><span>" +
+    b.msg +
     "</span><span>" +
-    b.foes.length +
-    " opponent" +
-    (b.foes.length > 1 ? "s" : "") +
-    "</span></div>" +
-    battleTip(b, m) +
-    "<div class=moves>" +
-    btn("Strike · +2<small>Build momentum</small>", "turn(0)", "gold") +
-    skills +
-    "<button " +
-    (!b.kit ? "disabled" : "") +
-    ' onclick="turn(3)">Medkit × ' +
-    b.kit +
-    " · +1<small>Restore 52% HP</small></button></div>" +
-    (options ? '<div class="reserve">' + options + "</div>" : "");
-  if (ui.className !== "combat") {
-    show(
-      '<canvas id="stage"></canvas><div id="bars"></div><div id="deck"></div>',
-      "combat",
-    );
-  }
-  $("bars").innerHTML = info;
-  $("deck").innerHTML = controls;
+    (b.echo ? ["Fist", "Dogs", "Marked"][m.id] + " · " + b.echo : "") +
+    "</span></div><div class=intent><strong>" +
+    intent +
+    " · " +
+    b.power +
+    " DMG</strong>　" +
+    tip +
+    "</div><div class=moves>" +
+    labels
+      .map(
+        (l, n) =>
+          '<button class="' +
+          ((n === b.last || (b.prior === n && b.turn >= 3 && g.mode > 0)) &&
+          n < 3
+            ? "risk"
+            : n === 0
+              ? "gold"
+              : "") +
+          '" ' +
+          (allowed(b, n) ? "" : "disabled") +
+          ' onclick="turn(' +
+          n +
+          ')">' +
+          l +
+          (n === 1 ? " · 2" : n === 2 ? " · 4" : "") +
+          "<small>" +
+          (n === b.last && n < 3
+            ? "Predicted · +7 taken"
+            : n < 3 && b.prior === n && b.turn >= 3 && g.mode > 0
+              ? "Read · +5 taken"
+              : help[n]) +
+          "</small></button>",
+      )
+      .join("") +
+    "</div>";
   drawArena();
 }
-function clearStatus(m) {
-  for (let k of ["delayed", "dot", "ward", "focus", "mark", "summon", "mute"])
-    delete m[k];
+function allowed(b, n) {
+  return [true, b.energy >= 2, b.energy >= 4, !b.lock, b.kit > 0][n];
 }
-function retreat() {
-  delete g.battle;
-  g.team.forEach(clearStatus);
-  field();
-}
-function damage(m, n) {
-  m.hp = Math.max(0, m.hp - n);
-}
-function attack(a, t, skill, enemy = false) {
-  let [label, fx] = skill < 0 ? ["Strike", "normal"] : profiles[a.id][skill];
-  if (fx === "copy") {
-    let [name, effect] = profiles[t.id][0];
-    label += " · " + name;
-    fx = effect === "copy" ? "smash" : effect;
-  }
-  let power =
-    {
-      normal: 0.9,
-      burst: 2.5,
-      domain: 2,
-      smash: 1.6,
-      cut: 1.7,
-      bind: 0.8,
-      block: 0.6,
-      link: t.mark ? 3 : 1.45,
-      guard: 1.15,
-      swap: 0.95,
-      drain: 1.45,
-      delay: 1.15,
-    }[fx] || 1;
-  let base =
-    (6 + a.lv + (a.item === 1 ? 2 : 0)) *
-    (enemy ? [0.43, 0.67, 0.88, 0.88][g.mode] : 1);
-  if (a.focus) {
-    power *= 1.5;
-    a.focus--;
-  }
-  if (t.mark) {
-    if (fx !== "link") power *= 1.4;
-    t.mark = 0;
-  }
-  if (t.ward && fx !== "cut") power *= 0.5;
-  t.ward = 0;
-  let hit = Math.max(1, Math.round(base * power) - (t.item === 2 ? 2 : 0));
-  damage(t, hit);
-  if (fx === "mark") t.mark = 1;
-  if (fx === "boost") a.focus = 2;
-  if (fx === "guard") a.ward = 1;
-  if (fx === "cancel") t.mute = 2;
-  if (fx === "summon") a.summon = 3;
-  if (fx === "delay") t.delayed = Math.ceil(base * 0.55);
-  if (fx === "venom") t.dot = 3;
-  if (fx === "drain") a.hp = Math.min(max(a), a.hp + Math.ceil(hit / 2));
-  if (fx === "jackpot")
-    a.hp = Math.min(max(a), a.hp + Math.ceil(max(a) * (roll(4) ? 0.28 : 1)));
-  let stop = ["block", "bind", "domain", "swap"].includes(fx);
-  if (enemy && stop) t.mute = 1;
-  if (fx === "swap" && !enemy && g.team[1]?.hp) {
-    [g.team[0], g.team[1]] = [g.team[1], g.team[0]];
-  }
-  return {
-    stop,
-    text:
-      label + " −" + hit + (stop ? (enemy ? " · sealed" : " · blocked") : ""),
-  };
-}
-async function turn(n) {
-  if (playing || !g?.battle) return;
+function resolveTurn(n) {
   let b = g.battle,
     m = g.team[0],
     e = b.foes[0],
-    log = [],
-    stop = false;
-  for (let a of [e, m]) {
-    if (a.delayed) {
-      damage(a, a.delayed);
-      log.push("Second hit −" + a.delayed);
-      delete a.delayed;
+    k = b.intent;
+  let hit = [10, [14, 9, 13][m.id], [37, 31, 27][m.id], 0, 0][n],
+    incoming = b.power,
+    tag = "";
+  let read = n < 3 && n === b.last;
+  if (k === 1) {
+    if (n === 0) {
+      hit = 1;
+      incoming += 9;
+      tag = "Guarded";
+    }
+    if (n === 1 || n === 2) {
+      hit += 8;
+      incoming = 0;
+      tag = "Guard broken";
     }
   }
-  if (!m.hp || !e.hp) {
-    stop = true;
-  } else if (n === 4) {
-    if (!g.contacts || b.kind !== "wild" || owned(e.id)) return;
-    g.contacts--;
-    if (roll(100) < chance(e))
-      return win("Vow accepted." + recruit(e.id, e.lv));
-    log.push("Vow resisted");
-  } else if (n >= 5) {
-    let i = n - 4;
-    [g.team[0], g.team[i]] = [g.team[i], m];
-    m = g.team[0];
-    log.push(names[m.id] + " steps in");
-  } else {
-    if (m.mute) m.mute--;
-    if (n === 3) {
-      b.kit--;
-      m.hp = Math.min(max(m), m.hp + Math.ceil(max(m) * 0.52));
-      b.energy = Math.min(5, b.energy + 1);
-      log.push("First aid");
+  if (k === 3 && n === 0 && !read) {
+    incoming = 0;
+    hit += 4;
+    tag = "Interrupted";
+  }
+  if (n === 3) {
+    if (k === 3) {
+      incoming *= 2;
+      tag = "Feinted";
+    } else if (k === 2) {
+      hit = 19;
+      incoming = 0;
+      tag = "Reflected";
     } else {
-      b.energy = Math.min(5, b.energy + (n === 0 ? 2 : -2 * n));
-      await animateMove(m.id, e.id, n - 1, false);
-      let result = attack(m, e, n - 1);
-      stop = result.stop;
-      log.push(result.text);
+      hit = 4;
+      incoming = Math.floor(incoming / 3);
+      tag = "Blocked";
     }
   }
+  if (n === 4) {
+    b.kit--;
+    m.hp = Math.min(max(m), m.hp + Math.ceil(max(m) * 0.4));
+    tag = "Healed";
+  }
+  if (n < 3 && b.prior === n && !read && b.turn >= 3 && g.mode > 0) {
+    hit = Math.floor(hit * 0.65);
+    incoming += 5;
+    tag = "Pattern read";
+  }
+  if (read) {
+    hit = Math.floor(hit / 4);
+    incoming += 7;
+    tag = "Predicted";
+  }
+  // The cup and the incursion add a second phase to the health race.
+  if (b.i === 9 && incoming > 0 && k === 3) {
+    e.hp = Math.min(max(e), e.hp + 10);
+    tag = "Roots drained 10 HP";
+  }
+  if (b.i === 8 && e.hp <= max(e) / 2 && n === 3 && k === 0) {
+    incoming = b.power;
+    tag = "Guard pierced";
+  }
+  if (hit) hit += Math.floor((m.lv - 5) * 0.65) + g.training;
+  if (b.echo) {
+    if (m.id === 0) hit += 9;
+    if (m.id === 1) hit += n === 2 ? 15 : 5;
+    if (m.id === 2 && n === 2) {
+      hit += 21;
+      b.echo = 1;
+      tag = "Resonance";
+    }
+    b.echo--;
+  }
+  if (n === 1 && !read) b.echo = [1, 3, 3][m.id];
+  b.energy = Math.min(6, b.energy + [2, -2, -4, 2, 0][n]);
+  b.prior = b.last;
+  b.last = n;
+  b.lock = Number(n === 3);
   b.turn++;
-  if (b.pair && g.team[1]?.hp && e.hp && m.hp) {
-    let partner = g.team[1],
-      target = b.foes[1] || e;
-    await animateMove(partner.id, target.id, -1, false, true);
-    damage(target, partner.lv + 5);
-    if (target.hp && target !== e)
-      damage(partner, Math.ceil(3 + target.lv * 0.65));
-    if (!partner.hp && g.mode === 3) g.team.splice(1, 1);
-  }
-  if (e.hp && !stop) {
-    let skill = e.mute ? -1 : b.turn % 4 === 0 ? 1 : b.turn % 2 === 0 ? 0 : -1;
-    if (e.mute) e.mute--;
-    if ($("bars")) {
-      const last = $("bars").lastElementChild;
-      last.firstElementChild.outerHTML = fighterBar(e);
-    }
-    await animateMove(e.id, m.id, skill, true);
-    log.push("Enemy " + attack(e, m, skill, true).text);
-  }
-  for (let [a, t] of [
-    [m, e],
-    [e, m],
-  ]) {
-    if (a.dot) {
-      a.dot--;
-      damage(a, Math.ceil(max(a) * 0.08));
-      log.push("Poison");
-    }
-    if (a.summon && a.hp) {
-      a.summon--;
-      damage(t, Math.ceil((a.lv + 5) * 0.55));
-      log.push("Follow-up");
-    }
-  }
-  if (!m.hp) {
-    if (g.mode === 3 && g.team.includes(m)) g.team.splice(g.team.indexOf(m), 1);
-    if (!g.team.some((a) => a.hp)) {
-      if (g.mode === 3) {
-        localStorage.removeItem(key);
-        localStorage.removeItem(key + ".bak");
-        g = null;
-        return popup(
-          "Lost in the veil",
-          "Your Hardcore run has ended.",
-          btn("Title", "titleScreen()"),
-        );
+  e.hp = Math.max(0, e.hp - hit);
+  if (!e.hp) incoming = 0;
+  m.hp = Math.max(0, m.hp - incoming);
+  b.msg = (tag ? tag + " · " : "") + hit + " dealt / " + incoming + " taken";
+  return incoming;
+}
+let busy = false;
+async function turn(n) {
+  let b = g.battle;
+  if (!b || busy || !allowed(b, n)) return;
+  busy = true;
+  let m = g.team[0],
+    e = b.foes[0];
+  try {
+    if (n < 3) await animateMove(m.id, e.id, n - 1, false);
+    let before = e.hp;
+    let incoming = resolveTurn(n);
+    if (incoming || n === 3)
+      await animateMove(e.id, m.id, [-1, 0, 1, 0][b.intent], true);
+    if (m.hp && e.hp) {
+      plan();
+      fight();
+      if (fxMode !== 2 && !lowMotion.matches) {
+        for (let [side, amount] of [
+          [23, incoming],
+          [77, before - e.hp],
+        ]) {
+          let pop = document.createElement("div");
+          pop.className = "damage";
+          pop.style.left = side + "%";
+          pop.textContent =
+            amount > 0 ? "−" + amount : amount < 0 ? "+" + -amount : "BLOCK";
+          ui.append(pop);
+          setTimeout(() => pop.remove(), 900);
+        }
       }
-      g.team.forEach(heal);
-      g.streak = 0;
-      Object.assign(g, { x: 6, y: 8, cave: false, route: false });
-      retreat();
+      return;
+    }
+    let win = !!m.hp,
+      p = phase();
+    delete g.battle;
+    if (!win && g.mode === 3) {
+      localStorage.removeItem(key);
+      localStorage.removeItem(key + ".bak");
+      titleScreen();
       return popup(
-        "Back at the clinic",
-        "Shoko healed your squad.<br>" + objective().goal,
-
-        btn("Explore", "field()"),
+        "Eliminated",
+        "Your Hardcore run ends here.",
+        btn("Title", "titleScreen()", "gold"),
       );
     }
-    g.team.sort((a, b) => Number(!a.hp) - Number(!b.hp));
-  }
-  b.foes = b.foes.filter((a) => a.hp);
-  if (!b.foes.length) return win("Victory!");
-  fight(log.join(" · "));
-}
-function win(text) {
-  let kind = g.battle.kind;
-  delete g.battle;
-  for (let m of g.team) {
-    clearStatus(m);
-    if (!m.hp || m.lv >= 100) continue;
-    m.xp += kind === "gym" ? 6 : 2;
-    while (m.xp >= 3 && m.lv < 100) {
-      m.xp -= 3;
-      m.lv++;
-      m.hp += 4;
+    let msg = win
+      ? "Training complete."
+      : "Shoko patched you up. You can challenge the same opponent again.";
+    if (b.j === 4) {
+      g.streak = win ? g.streak + 1 : 0;
+      g.best = Math.max(g.best, g.streak);
+      g.champion = shuffle(
+        [...seconds, ...thirds].filter((id) => id !== e.id),
+      )[0];
     }
-  }
-  if (kind === "tower") g.streak++;
-  if (kind === "legend") {
-    g.legend = true;
-    g.seals.push(g.zone);
-    text += " Gojo gives you the station key." + recruit(71, 6 + g.zone * 2);
-  }
-  if (kind === "gym") {
-    g.cleared = g.zone;
-    text = story[g.zone] + recruit(bosses[g.zone], 4 + g.zone * 2);
-    g.team.forEach(heal);
-  }
-  save();
-  draw();
-  if (kind === "gym" && g.cleared === 16) return ending();
-  if (kind === "gym") return afterMission(text);
-  notice("Battle over", text);
-}
-function ending(choice = g.ending) {
-  if (!choice)
-    return popup(
-      "The last train",
-      story[16],
-      btn("Stay behind", "ending(1)") +
-        btn("Leave your echo", "ending(2)") +
-        (g.legend ? btn("Use Gojo’s key", "ending(3)") : ""),
+    if (win) {
+      g.pin = null;
+      if (b.i != null) {
+        g.wins.push(b.i);
+        m.lv++;
+        msg = scenes[p];
+      } else {
+        g.training = Math.min(3, g.training + 1);
+        msg += " " + g.training + "/3 training points.";
+      }
+    }
+    m.hp = max(m);
+    save();
+    draw();
+    popup(
+      win ? "Victory · Lv " + m.lv : "Defeat",
+      b.msg +
+        "<br><br>" +
+        msg +
+        "<br><br><b>" +
+        (chapters[phase()] || "Free roam") +
+        "</b>",
+      btn("Continue", "field()", "gold"),
     );
-  g.ending = choice;
-  save();
-  notice(
-    "Epilogue",
-    [
-      "",
-      "You watch the last passenger climb the stairs. Your double puts on your uniform. Each year, on your birthday, a ticket slides under the door.",
-      "The train leaves with your echo at the window. At home, a voicemail waits. You hear your own voice asking when you’re coming back.",
-      "The key opens the driver’s cabin. Gojo sends the empty train around an endless loop of space. The vow holds. You and your double walk out together.",
-    ][choice],
-  );
+  } finally {
+    busy = false;
+  }
 }

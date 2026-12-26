@@ -1,230 +1,282 @@
-// Chapter n opens after n-1 barriers. No separate quest counter to drift out of sync.
-const cases = [
-  null,
-  [
-    "Two Makis",
-    "Maki’s at the red gate. I can see her from here. So why is she also on the phone asking us to let her out?",
-    "Defeat the copy and free Maki.",
-  ],
-  [
-    "The second clap",
-    "Maki checks the call log. “Todo called her too. His last message was a recording of two claps. Listen to what comes after the second one.” A station chime rings out.",
-    "Get past Todo’s echo and trace the chime.",
-  ],
-  [
-    "Passenger count",
-    "The numbers on the wall match the tags on the bridge. One ticket has blood on it. Eso’s echo is guarding the conductor’s bag.",
-    "Recover the passenger list.",
-  ],
-  [
-    "Blood relatives",
-    "Choso is searching the shuttered mall for his brother. When he sees the stained ticket, the shutters slam down.",
-    "Break through to Choso and identify the blood.",
-  ],
-  [
-    "Voicemail",
-    "A phone rings beneath a tree. The caller is a little girl on the train. Hanami’s roots coil around the receiver.",
-    "Free the phone before the call drops.",
-  ],
-  [
-    "High tide",
-    "The girl says the carriage is filling with water. Through the window you see Dagon standing on a platform under the sea.",
-    "Drain the platform and find the child.",
-  ],
-  [
-    "Burning timetable",
-    "The child points to a man with white hair in her drawing. Behind him is a timetable. Jogo sets it alight before you can read the destination.",
-    "Save the timetable and locate the train.",
-  ],
-  [
-    "The silent phone",
-    "A second curtain leads below Shibuya. On the platform, Mahito is taking attendance. Every time he says a name, a phone goes silent.",
-    "Stop Mahito and recover the missing names.",
-  ],
-  [
-    "Fine print",
-    "One name is written on the back of a Zenin family contract. Naoya bars the archive door. “You don’t want to know the price of that ticket.”",
-    "Read the contract that holds the train here.",
-  ],
-  [
-    "The hearing",
-    "Higuruma offers to challenge the vow. His courtroom demands proof that a passenger can exist in two places at once.",
-    "Survive the hearing and inspect the extra ticket.",
-  ],
-  [
-    "Borrowed time",
-    "The ticket bears your signature, dated tomorrow. Kashimo guards a station clock that stopped at midnight.",
-    "Restart the clock to reveal the other passenger.",
-  ],
-  [
-    "The man outside",
-    "Your double remembers a man who can cross a curtain undetected. Toji is already on the other side, knife drawn.",
-    "Follow Toji through the curtain to find Gojo.",
-  ],
-  [
-    "Cold storage",
-    "Gojo keeps the door open just long enough to pass you a frozen ticket. Uraume has sealed the rest of the carriage in ice.",
-    "Thaw the ticket and uncover its seal.",
-  ],
-  [
-    "A familiar voice",
-    "Geto offers safe passage over the intercom. Gojo shakes his head. “Ask him something only the two of us would know.” The intercom cuts out.",
-    "Expose the voice behind the announcement.",
-  ],
-  [
-    "The engineer",
-    "The voice belongs to Kenjaku. A wire runs from his hand through the driver’s cabin to your double’s temple.",
-    "Sever Kenjaku’s hold on the train.",
-  ],
-  [
-    "Last stop",
-    "The train finally stops. Sukuna is waiting at the exit with your ticket between his fingers. “Which one of you gets to keep the name?”",
-    "Defeat Sukuna and decide who goes home.",
-  ],
-];
-function objective() {
-  const n = g.cleared + 1;
-  if (n > 16)
-    return {
-      title: "The last train",
-      goal: g.ending
-        ? "The passengers are home."
-        : "Decide who stays on the train.",
-      action: g.ending ? "Read epilogue" : "Make your choice",
-      run: "ending()",
-    };
-  const title = "Story " + n + "/16 · " + cases[n][0];
-
-  if (g.cave)
-    return { title, goal: "Return to the tunnel exit.", point: [14, 15] };
-  if (g.route) {
-    const [name, , id] = trails[g.zone];
-    if (!routeDone())
-      return {
-        title,
-        goal:
-          "Interview " +
-          names[id] +
-          " on the " +
-          (witnessNorth() ? "north" : "south") +
-          " path.",
-        point: point(true),
-      };
-    return {
-      title,
-      goal: "Walk east to " + towns[g.zone + 1] + ".",
-      point: [55, 16],
-      east: true,
-    };
+const seconds = [4, 5, 6, 7, 13, 14, 17],
+  thirds = [12, 15, 16, 20, 21];
+function shuffle(a) {
+  let b = a.slice();
+  for (let i = b.length - 1; i; i--) {
+    let j = roll(i + 1);
+    [b[i], b[j]] = [b[j], b[i]];
   }
-  if (!g.zone && !g.briefed && !g.cleared)
-    return {
-      title,
-      goal: "Walk up to Ijichi and talk to him.",
-      point: [16, 8],
-    };
-  if (g.zone < n)
-    return {
-      title,
-      goal: "Walk east to " + trails[g.zone][0] + ".",
-      point: [29, 9],
-      east: true,
-    };
-  return {
-    title,
-    goal:
-      nearby() === "gym"
-        ? cases[n][2]
-        : "Enter the red torii to face " + names[bosses[n]] + ".",
-    point: [14, 6],
-  };
+  return b;
 }
-function briefing() {
-  if (nearby() !== "npc") return;
-  const line =
-    [
-      "“Then we get both of them out. Where do we start?”",
-      "“Two traces of the same cursed energy. One has to be a copy.”",
-      "“Two Makis? Great. One of them can explain why I’m here at midnight.”",
-    ][g.team[0].id] || "“Show me where she disappeared.”";
+// Each draw belongs to the save, including optional challenges.
+const sites = [
+  [615, 545, "Exchange Court"],
+  [325, 635, "School gate"],
+  [485, 330, "Bamboo meadow"],
+  [1010, 645, "Station square"],
+  [245, 910, "Wisteria Hall"],
+  [1040, 275, "Autumn shrine"],
+  [585, 1055, "Fishing port"],
+  [655, 180, "Snow temple"],
+  [615, 575, "Finals court"],
+  [1115, 950, "Breakwater"],
+  [615, 585, "Exchange Court"],
+];
+const chapters = [
+  "Check in with Gojo",
+  "Win your opening duel",
+  "Win two qualifying bouts",
+  "Win two qualifying bouts",
+  "Win two qualifying bouts",
+  "Beat both third-years",
+  "Beat both third-years",
+  "Win the semifinal",
+  "Win the Exchange Cup",
+  "Break the curtain",
+  "Return to Gojo",
+];
+const scenes = [
+  "Gojo flicks a paper slip across the courtyard. “You drew a second-year. They’ve watched you train. Show them something new.”",
+  "Your opponent stamps your card. Three judges raise flags across the island. Win at any two of the meadow, station and pagoda to qualify.",
+  "A judge hands you a seal. Something inside it clicks like a little wooden clock.",
+  "Two seals lock together. A third-year whistles from the shrine steps. “You made the cut. See you and the harbor captain in round two.”",
+  "",
+  "The wind shifts. A black thread unspools from the back of the judge’s flag and snakes out toward the sea.",
+  "Both captains sign your card. The temple bell sounds. You’ve drawn the last seeded student on the mountain.",
+  "From the snowline you can see the whole island. A black ring is closing around the harbor. The referee calls you down for the final.",
+  "Your opponent catches the trophy before it hits the stones. Roots burst through the podium. The students sprint for the port. Follow the black thread to the lighthouse.",
+  "The roots loosen. Beneath them you find the missing judges’ flags. Everyone is safe. Gojo is waiting at the court.",
+  "Gojo hands you the cracked cup. “You can keep it. Or we can melt it down and make everyone a medal.”",
+];
+function phase(s = g) {
+  let n = s.wins.length;
+  return n <= 3 ? n : n + 1;
+}
+function active() {
+  let p = phase();
+  return (
+    p === 2 || p === 3
+      ? [2, 3, 4]
+      : p === 5 || p === 6
+        ? [5, 6]
+        : p > 10
+          ? []
+          : [p]
+  ).filter((i) => !g.wins.includes(i));
+}
+const extras = [
+  [265, 295, "Waterfall", "Charm"],
+  [765, 805, "Mill", "Charm"],
+  [985, 1115, "Pier", "Charm"],
+  [325, 580, "Infirmary", "Shoko"],
+  [725, 970, "Duel circuit", "Challenge"],
+  [565, 755, "Rice fields", "Spar"],
+  [905, 800, "Coastal grove", "Spar"],
+  [470, 675, "Maples", "Spar"],
+];
+function points() {
+  return [
+    ...active().map((i) => ({
+      i,
+      x: sites[i][0],
+      y: sites[i][1],
+      label: sites[i][2],
+      id: g.draw[i],
+      main: true,
+    })),
+    ...extras.flatMap(([x, y, label, type], j) =>
+      g.found.includes(j)
+        ? []
+        : [
+            {
+              x,
+              y,
+              label,
+              type,
+              j,
+              id: j === 3 ? 36 : j === 4 ? 18 : j > 4 ? g.rivals[j - 5] : null,
+            },
+          ],
+    ),
+  ];
+}
+const distance = (p) => Math.hypot(g.x - p.x, g.y - p.y);
+function nearby() {
+  return points()
+    .filter((p) => distance(p) <= 16)
+    .sort((a, b) => distance(a) - distance(b))[0];
+}
+function target() {
+  let list = points();
+  return list.find((p) => p.label === g.pin) || list[0];
+}
+function place() {
+  let p = points().find((p) => distance(p) < 42);
+  if (p) return p.label;
+  return g.y < 240
+    ? "Snow ridge"
+    : g.y < 430
+      ? g.x < 575
+        ? "Bamboo falls"
+        : g.x > 825
+          ? "Autumn shrine"
+          : "North pass"
+      : g.y > 905
+        ? g.x < 400
+          ? "Wisteria Hall"
+          : g.x > 860
+            ? "Breakwater"
+            : "Fishing port"
+        : g.x < 445
+          ? g.y > 700
+            ? "Wisteria grove"
+            : "Jujutsu High"
+          : g.x > 855
+            ? "City ward"
+            : g.y > 680
+              ? "Rice fields"
+              : "Exchange Court";
+}
+function year(id) {
+  return seconds.includes(id)
+    ? "Second year"
+    : thirds.includes(id)
+      ? "Third year"
+      : "Special grade";
+}
+function act() {
+  let p = nearby();
+  if (!p) return journal();
+  if (p.main && (p.i === 0 || p.i === 10)) {
+    if (p.i === 10)
+      return popup(
+        "Closing ceremony",
+        pic(71) + "<br>" + scenes[10],
+        btn("Keep the cup", "finish(1)", "gold") +
+          btn("Share the medals", "finish(2)"),
+      );
+    g.wins.push(0);
+    g.pin = null;
+    save();
+    return popup(
+      "Tokyo × Kyoto",
+      pic(71) +
+        "<br>" +
+        scenes[0] +
+        "<br><br>Walk west to the school gate. Your draw is <b>" +
+        names[g.draw[1]] +
+        "</b>.",
+      btn("Head out", "field()", "gold"),
+    );
+  }
+  if (p.type === "Charm") {
+    g.found.push(p.j);
+    g.pin = null;
+    save();
+    return popup(
+      "Protection charm",
+      "Max HP increased by 3 for the rest of this event.",
+      btn("Continue", "field()", "gold"),
+    );
+  }
+  if (p.type === "Shoko")
+    return popup(
+      "Shoko Ieiri",
+      pic(36) +
+        "<br>“I’ll patch you up between rounds. There are three protective charms on the island. Try the waterfall, the old mill and the end of the pier.”",
+      btn("Map", "journal()", "gold") + btn("Back", "field()"),
+    );
+  let id = p.j === 4 ? g.champion : p.id;
   popup(
-    "Ijichi · Emergency dispatch",
-    pic(37) +
-      "A train carrying 103 people vanished beneath Shibuya. Maki followed its signal to the Training Yard. Now I have two calls coming in. Both are from her.<br><br><small>" +
-      names[g.team[0].id] +
-      "</small><br>" +
-      line +
-      "<br><br><b>Walk east across the bridge to Sakura Pass. Speak to Shoko on the north path.</b>",
-    btn("Take the assignment", "depart()", "gold"),
+    (p.j === 4 ? "Circuit " + (g.streak + 1) : year(id)) + " · " + names[id],
+    pic(id) +
+      "<br>" +
+      profiles[id].map((a) => a[0]).join("  /  ") +
+      "<br><br>" +
+      (p.i === 1
+        ? "Read the red intent before moving. Counter heavy attacks and use a technique against a guard. Repeating a move leaves you open."
+        : p.i === 9
+          ? "Hanami has the harbor trapped. Stop the roots before the last boat sinks."
+          : p.main
+            ? "Official match · Full health on entry"
+            : "Practice bout · Win to earn a training point (max 3)."),
+    btn("Fight", "battle()", "gold") + btn("Back", "field()"),
   );
 }
-function depart() {
-  if (nearby() !== "npc") return;
-  g.briefed = true;
+function finish(n) {
+  g.wins.push(10);
+  g.ending = n;
+  g.pin = null;
+  save();
+  popup(
+    "Exchange champion",
+    n === 1
+      ? "Your name is etched into the cup. Next year, the rookies will draw you."
+      : "At roll call, every student wears a sliver of the cup. Even the rivals who tried to knock you out.",
+    btn("Free roam", "field()", "gold"),
+  );
+}
+function journal() {
+  let list = points();
+  show(
+    '<div class=atlas><div class=isle><img src="island.webp">' +
+      list
+        .map(
+          (p, i) =>
+            '<button class="' +
+            (p.main ? "mission" : "") +
+            '" style="left:' +
+            p.x / 12.54 +
+            "%;top:" +
+            p.y / 12.54 +
+            '%" onclick="pin(' +
+            i +
+            ')">' +
+            (i + 1) +
+            "</button>",
+        )
+        .join("") +
+      '<span style="left:' +
+      g.x / 12.54 +
+      "%;top:" +
+      g.y / 12.54 +
+      '%">◆</span></div><div><h2>Island map</h2><small>◆ You　 Pick a walking route</small>' +
+      list
+        .map((p, i) =>
+          btn(
+            i + 1 + "　" + p.label + " · " + (p.main ? names[p.id] : p.type),
+            "pin(" + i + ")",
+            p.main ? "gold" : "",
+          ),
+        )
+        .join("") +
+      btn("Close", "field()") +
+      "</div></div>",
+  );
+}
+function pin(i) {
+  g.pin = points()[i].label;
   field();
 }
-function tracker() {
-  const q = objective();
-  return (
-    '<aside class="quest"><div><small>◆ ' +
-    q.title +
-    "</small><span>" +
-    q.goal +
-    "</span></div>" +
-    (q.action ? btn(q.action, q.run, "next") : "") +
-    "</aside>"
-  );
-}
-function missionBrief() {
-  const n = g.zone,
-    id = bosses[n],
-    [title, intro, goal] = cases[n];
+function menu() {
   popup(
-    n + " · " + title,
-    pic(id) +
-      intro +
-      "<br><br><b>" +
-      goal +
-      "</b><br><small>" +
-      names[id] +
-      " · Lv " +
-      (4 + 2 * n) +
+    "Exchange Event",
+    names[g.team[0].id] +
       " · " +
-      profiles[id].map((p) => p[0]).join(" / ") +
-      "</small>",
-    btn("Enter barrier", "mission()", "gold") +
-      btn("Prepare squad", "party()") +
-      btn("Leave", "field()"),
+      levels[g.mode] +
+      "<br>" +
+      (chapters[phase()] || "Champion") +
+      " · " +
+      g.found.length +
+      "/3 charms · " +
+      g.training +
+      "/3 training<br>Best circuit streak " +
+      g.best,
+    btn("Resume", "field()", "gold") +
+      btn("Map", "journal()") +
+      btn("Effects · " + modeName(), "cycleEffects();menu()") +
+      btn("Walk speed ×" + speed, "speed=3-speed;menu()") +
+      btn("Export", "download()") +
+      btn("Title", "titleScreen()"),
   );
-}
-function afterMission(text) {
-  const next = g.cleared + 1;
-  popup(
-    "Cleared · " + cases[g.cleared][0],
-    pic(bosses[g.cleared]) +
-      text +
-      "<br><br><small>Next · " +
-      cases[next][0] +
-      "</small><br>" +
-      "Head east through " +
-      trails[g.zone][0] +
-      " toward " +
-      towns[next] +
-      ".",
-    btn("Continue on foot", "field()", "gold"),
-  );
-}
-function battleTip(b, m) {
-  if (b.kind === "wild" && !b.turn)
-    return "Optional patrol · Weaken an echo to recruit it, or retreat for free.";
-  if (b.kind !== "gym" || g.zone !== 1) return "";
-  let hint =
-    m.hp < max(m) * 0.35 && b.kit
-      ? "Use a medkit to recover HP."
-      : b.energy >= 4
-        ? "Use " + profiles[m.id][1][0] + " now. It costs 4 momentum."
-        : "Choose Strike to gain 2 momentum. Save 4 for " +
-          profiles[m.id][1][0] +
-          ".";
-  return '<div class="coach">Free Maki · ' + hint + "</div>";
 }

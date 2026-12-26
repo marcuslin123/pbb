@@ -1,370 +1,117 @@
-// A route occupies the stretch east of g.zone. Its far end leads to zone + 1.
-const trails = [
+// Paths in source artwork pixels. Rasterize once onto a five-pixel navigation grid.
+const roads = [
   [
-    "Sakura Pass",
-    0,
-    36,
-    "Maki left me two messages at exactly midnight. One says to run. The other says to follow the blood on her weapon.",
+    305, 322, 362, 295, 395, 249, 430, 231, 484, 220, 569, 205, 655, 199, 734,
+    213, 775, 240, 825, 251, 873, 268, 913, 304, 979, 331, 1067, 362, 1125, 406,
+    1154, 453, 1184, 538, 1184, 584, 1168, 619, 1184, 678, 1164, 732, 1128, 766,
+    1096, 785, 1051, 816, 989, 824, 934, 861, 879, 900, 836, 920, 781, 964, 722,
+    977, 673, 975, 596, 956, 515, 964, 454, 978, 370, 964, 312, 988, 256, 1028,
+    220, 1026, 160, 966, 112, 943, 59, 893, 44, 865, 52, 786, 62, 735, 48, 679,
+    75, 609, 57, 563, 70, 502, 101, 431, 143, 391, 193, 362, 305, 322,
   ],
   [
-    "Maple Steps",
-    1,
-    13,
-    "I heard Todo clap in the exchange hall. Then I heard it again from under my feet. There’s no basement.",
+    305, 322, 315, 366, 363, 403, 405, 441, 486, 490, 613, 584, 710, 522, 832,
+    440, 898, 410, 951, 367, 979, 331, 1024, 315, 1041, 204,
   ],
   [
-    "Firefly Hollow",
-    2,
-    16,
-    "Each lantern has a ticket number. The last one was torn off and carried toward the bridge.",
+    655, 134, 655, 199, 618, 294, 616, 583, 616, 838, 586, 895, 594, 960, 581,
+    1110,
   ],
   [
-    "Lantern Street",
-    4,
-    38,
-    "A man in a white robe bought every ticket in the mall. He kept asking for his brothers.",
+    75, 609, 128, 623, 182, 657, 324, 655, 315, 716, 364, 751, 436, 711, 615,
+    584, 725, 675, 754, 710, 809, 737, 882, 794, 934, 861, 965, 910, 1054, 953,
+    1168, 950,
   ],
-  [
-    "Cedar Ravine",
-    1,
-    47,
-    "I heard a child calling from under the roots. Her phone is still ringing.",
-  ],
-  [
-    "Sunset Wharf",
-    5,
-    42,
-    "The tide came in through the carriage windows. Follow the wet footprints to the terminal.",
-  ],
-  [
-    "Midnight Arcade",
-    4,
-    37,
-    "A little girl gave me this drawing. The clock in it runs backwards.",
-  ],
-  [
-    "Service Line",
-    6,
-    40,
-    "Someone is reading passenger names over the loudspeakers downstairs. Don’t answer if you hear yours.",
-  ],
-  [
-    "Moonlit Grove",
-    2,
-    18,
-    "A Zenin seal was pressed into the back of this ticket. The family archive should have the original.",
-  ],
-  [
-    "Old Station",
-    6,
-    56,
-    "The judge asked for two copies of your statement, each signed by a different you.",
-  ],
-  [
-    "Breakwater",
-    5,
-    41,
-    "That station clock has no power. See the lightning on the other shore? That’s our best chance.",
-  ],
-  [
-    "Petal Crossing",
-    0,
-    46,
-    "There’s a second trail in the petals. Whoever made it left no trace of cursed energy.",
-  ],
-  [
-    "Snowbound Stair",
-    3,
-    43,
-    "Gojo got this ticket through the door. The ice is spreading up my sleeve. Take it.",
-  ],
-  [
-    "Frostfall Road",
-    3,
-    5,
-    "That voice sounds like Geto, but the birds don’t react when he speaks.",
-  ],
-  [
-    "Cinder Approach",
-    7,
-    9,
-    "The wires under these stones run back to the driver’s cabin. Cut them before the train moves.",
-  ],
-  [
-    "Ashen Causeway",
-    7,
-    7,
-    "I can hold the last door for you. Sukuna is on the other side. Bring everyone back.",
-  ],
+  [615, 584, 865, 592, 909, 618, 948, 632, 1011, 644, 1082, 644, 1168, 619],
+  [1011, 614, 1011, 677, 988, 704, 942, 726, 860, 778],
+  [360, 750, 299, 813],
+  [370, 964, 329, 944, 308, 907, 243, 910, 213, 849],
+  [324, 655, 324, 565],
+  [321, 594, 615, 584],
+  [305, 322, 280, 297, 265, 295],
+  [265, 295, 282, 321],
+  [1091, 953, 1054, 1027, 976, 1032, 924, 1063],
+  [1054, 1027, 1090, 1067, 1081, 1104, 969, 1118],
+  [580, 1053, 496, 1055, 417, 1116],
+  [579, 1052, 689, 1053, 773, 1109],
+  [492, 221, 476, 329, 374, 398],
+  [476, 329, 618, 370, 756, 375, 833, 440],
+  [482, 490, 476, 329],
+  [754, 375, 710, 522],
+  [364, 751, 466, 815, 476, 878],
+  [465, 815, 616, 818, 690, 796, 765, 805, 809, 737],
+  [755, 712, 836, 661],
+  [324, 655, 463, 683],
+  [1011, 644, 1084, 750, 1128, 766],
 ];
-const paths = [];
-function routeImage() {
-  const i = trails[g.zone][1];
-  return (paths[i] ??= asset("fx/path" + i + ".webp"));
+const grid = 256,
+  cell = 5,
+  walkable = new Uint8Array(grid * grid);
+function clearing(x, y, r) {
+  for (let j = Math.floor((y - r) / cell); j <= (y + r) / cell; j++)
+    for (let i = Math.floor((x - r) / cell); i <= (x + r) / cell; i++)
+      if ((i * cell - x) ** 2 + (j * cell - y) ** 2 <= r * r)
+        walkable[j * grid + i] = 1;
 }
-function place() {
-  return g.cave ? "Sealed tunnel" : g.route ? trails[g.zone][0] : towns[g.zone];
-}
-function worldSize() {
-  return g.route ? [56, 32] : [30, 18];
-}
-function mirror() {
-  return trails.findIndex((row) => row[1] === trails[g.zone][1]) !== g.zone;
-}
-function branch(north, y) {
-  const type = trails[g.zone][1];
-  // Trace the bends in each illustrated path.
-  const center =
-    type <= 3
-      ? north
-        ? 29 + Math.max(0, 10 - y) * 0.5
-        : 23 - Math.min(4, Math.max(0, y - 20) * 0.85)
-      : type === 4
-        ? 29
-        : type === 5
-          ? north
-            ? 28 + Math.max(0, 11 - y) * 0.45
-            : 28 - Math.max(0, y - 20) * 0.45
-          : type === 6
-            ? north
-              ? 28 + Math.max(0, 10 - y) * 0.5
-              : 28 - Math.max(0, y - 22) * 0.5
-            : north
-              ? 28 + Math.max(0, 11 - y) * 0.7
-              : 27;
-  return mirror() ? 55 - Math.round(center) : Math.round(center);
-}
-function witnessNorth() {
-  return [0, 2, 3, 6, 8, 11, 13, 15].includes(g.zone);
-}
-function point(witness) {
-  const north = witness === witnessNorth(),
-    y = north ? 6 : 25;
-  return [branch(north, y), y];
-}
-function trailTile(x, y) {
-  if (x < 0 || x > 55 || y < 0 || y > 31) return "tree";
-  if (y >= 14 && y <= 17) return "road";
-  if (y < 4 || y > 27) return "tree";
-  const north = y < 14,
-    center = branch(north, y);
-  if (y === (north ? 6 : 25) && x === center)
-    return north === witnessNorth() ? "witness" : "cache";
-  const radius = (north ? y <= 7 : y >= 24) ? 2 : 1;
-  return Math.abs(x - center) <= radius ? "field" : "tree";
-}
-function routeDone() {
-  return g.zone < g.cleared || g.leads.includes(g.zone);
-}
-function questionWitness() {
-  if (!g.route || nearby() !== "witness") return;
-  const [location, , id, line] = trails[g.zone];
-  if (!g.leads.includes(g.zone)) g.leads.push(g.zone);
-  save();
-  popup(
-    names[id] + " · " + location,
-    pic(id) +
-      "“" +
-      line +
-      "”<br><br><b>Return to the main road and walk east to " +
-      towns[g.zone + 1] +
-      ".</b>",
-    btn("Keep walking", "field()", "gold"),
-  );
-}
-function openCache() {
-  if (!g.route || nearby() !== "cache") return;
-  if (g.caches.includes(g.zone))
-    return notice("Empty case", "You already collected the supplies here.");
-  g.caches.push(g.zone);
-  g.contacts += 2;
-  for (const m of g.team) {
-    if (m.hp) {
-      m.lv = Math.min(100, m.lv + 1);
-      heal(m);
+roads.forEach((line, k) => {
+  for (let i = 2; i < line.length; i += 2) {
+    let x = line[i - 2],
+      y = line[i - 1],
+      dx = line[i] - x,
+      dy = line[i + 1] - y,
+      n = Math.ceil(Math.hypot(dx, dy));
+    for (let j = 0; j <= n; j++)
+      clearing(x + (dx * j) / n, y + (dy * j) / n, k >= 13 ? 20 : 11);
+  }
+});
+for (let a of [
+  [615, 582, 81],
+  [480, 361, 79],
+  [548, 350, 56],
+  [696, 397, 65],
+  [508, 660, 50],
+  [701, 708, 61],
+  [800, 667, 37],
+  [291, 586, 28],
+  [1007, 666, 33],
+  [918, 799, 43],
+  [437, 676, 34],
+  [627, 732, 40],
+  [331, 578, 35],
+  [550, 746, 38],
+  [616, 460, 32],
+  [384, 367, 38],
+])
+  clearing(...a);
+const indexAt = (x, y) => Math.round(y / cell) * grid + Math.round(x / cell);
+let destination, dist;
+function directions(to) {
+  let end = indexAt(to.x, to.y);
+  if (end !== destination) {
+    destination = end;
+    dist = new Int32Array(grid * grid).fill(-1);
+    dist[end] = 0;
+    let queue = [end];
+    for (let i = 0; i < queue.length; i++) {
+      let a = queue[i];
+      for (let b of [a + 1, a - 1, a + grid, a - grid])
+        if (walkable[b] && dist[b] < 0) {
+          queue.push(b);
+          dist[b] = dist[a] + 1;
+        }
     }
   }
-  save();
-  notice(
-    "Field manual · " + place(),
-    "Your active fighters recover and gain a level, up to level 100. You also found two binding vows.",
-  );
-}
-function drawTrail(c) {
-  const img = routeImage();
-  c.fillStyle = "#151833";
-  c.fillRect(0, 0, 896, 512);
-  c.save();
-  if (mirror()) {
-    c.translate(896, 0);
-    c.scale(-1, 1);
+  let p = indexAt(g.x, g.y),
+    route = [],
+    prev = 0;
+  while (dist[p] > 0) {
+    let d = [prev, 1, -1, grid, -grid].find((d) => dist[p + d] === dist[p] - 1);
+    prev = d;
+    p += d;
+    route.push([(p % grid) * cell, Math.floor(p / grid) * cell]);
   }
-  if (img.naturalWidth) c.drawImage(img, 0, 0, 896, 512);
-  c.restore();
-  if (night()) {
-    c.fillStyle = "#0d0e4266";
-    c.fillRect(0, 0, 896, 512);
-  }
-  for (const witness of [true, false]) {
-    const [x, y] = point(witness),
-      px = x * 16 + 8,
-      py = y * 16 + 14;
-    const north = y < 14,
-      sx = branch(north, north ? 12 : 19) * 16 + 8,
-      sy = north ? 205 : 311;
-    c.fillStyle = "#10132cee";
-    c.fillRect(sx - 42, sy - 11, 84, 15);
-    c.textAlign = "center";
-    c.font = "12px Jersey";
-    c.fillStyle = witness ? "#ffe28c" : "#83f7eb";
-    c.fillText(
-      (north ? "↑ " : "↓ ") +
-        (witness
-          ? names[trails[g.zone][2]]
-          : g.caches.includes(g.zone)
-            ? "Empty case"
-            : "Supplies"),
-      sx,
-      sy,
-    );
-    if (witness) actor(c, trails[g.zone][2], px, py, 39);
-    else {
-      c.fillStyle = "#22192f";
-      c.fillRect(px - 12, py - 17, 24, 17);
-      c.fillStyle = g.caches.includes(g.zone) ? "#62516c" : "#36c6bc";
-      c.fillRect(px - 10, py - 15, 20, 12);
-      c.fillStyle = "#251830";
-      c.fillRect(px - 10, py - 10, 20, 2);
-      c.fillStyle = "#ffd866";
-      c.fillRect(px - 2, py - 11, 4, 5);
-    }
-  }
+  return route;
 }
-function atlas() {
-  show(
-    "<h2>Rail corridor</h2><p>Walk east to advance or west to retrace your steps. Follow the gold diamonds to your next contact.</p>" +
-      btn("Return to field", "field()", "gold") +
-      '<div class="itinerary">' +
-      towns
-        .map(
-          (t, i) =>
-            '<div class="' +
-            (i === g.zone && !g.route ? "here" : "") +
-            '">' +
-            (i === g.zone && !g.route
-              ? "◆ You · "
-              : i <= g.cleared
-                ? "✓ "
-                : "") +
-            t +
-            "</div>" +
-            (trails[i]
-              ? '<small class="' +
-                (i === g.zone && g.route ? "here" : "") +
-                '">' +
-                (i === g.zone && g.route ? "◆ You · " : "") +
-                trails[i][0] +
-                (g.leads.includes(i) ? " · Interviewed" : "") +
-                (g.caches.includes(i) ? " · Supplies found" : "") +
-                "</small>"
-              : ""),
-        )
-        .join("") +
-      "</div>",
-  );
-  ui.querySelector(".here")?.scrollIntoView({ block: "nearest" });
-}
-let dots = [];
-function planTrail() {
-  dots = [];
-  const q = objective();
-  if (!q.point) return;
-  const [tx, ty] = q.point;
-  const queue = [{ x: g.x, y: g.y }],
-    seen = new Set([g.y * 60 + g.x]);
-  for (let i = 0; i < queue.length; i++) {
-    const p = queue[i];
-    if (Math.abs(p.x - tx) + Math.abs(p.y - ty) <= (q.east ? 0 : 1)) {
-      for (let a = p; a.prev; a = a.prev)
-        dots.push([a.x * 16 + 8, a.y * 16 + 10]);
-      return;
-    }
-    for (let [dx, dy] of [
-      [1, 0],
-      [0, -1],
-      [0, 1],
-      [-1, 0],
-    ]) {
-      const x = p.x + dx,
-        y = p.y + dy,
-        k = y * 60 + x;
-      if (
-        seen.has(k) ||
-        !["road", "field", "grass", "star", "hole"].includes(tile(x, y))
-      )
-        continue;
-      seen.add(k);
-      queue.push({ x, y, prev: p });
-    }
-  }
-}
-function trailDots(c) {
-  for (let [x, y] of dots) {
-    c.fillStyle = "#321a11b5";
-    c.fillRect(x - 2, y - 2, 4, 4);
-    c.fillStyle = "#ffdf73";
-    c.fillRect(x - 1, y - 1, 2, 2);
-  }
-}
-function routeMarker(c, now, w, h, x, y) {
-  let q = objective();
-  if (!q.point) return;
-  const [cols, rows] = worldSize();
-  const left = Math.max(0, Math.min(cols * 16 - w, x - w / 2)),
-    top = Math.max(0, Math.min(rows * 16 - h, y - h / 2));
-  let tx = q.point[0] * 16 + 8,
-    ty = q.point[1] * 16 + (q.east ? 8 : -33);
-  if (!g.cave && !g.route && q.point[1] === 6) ty = 81;
-  if (g.cave) ty = 215;
-  let mx = Math.max(left + 12, Math.min(tx, left + w - 12)),
-    my = Math.max(
-      top + (w < 280 && g.y > 10 ? Math.min(80, h * 0.3) : 18),
-      Math.min(ty, top + h - (w < 280 ? 58 : 20)),
-    );
-  c.save();
-  c.translate(mx, my + (lowMotion.matches ? 0 : Math.sin(now / 230) * 1.8));
-  c.fillStyle = "#ffdb65";
-  c.strokeStyle = "#231324";
-  c.lineWidth = 1.6;
-  c.beginPath();
-  c.moveTo(0, -10);
-  c.lineTo(8, 0);
-  c.lineTo(0, 10);
-  c.lineTo(-8, 0);
-  c.closePath();
-  c.fill();
-  c.stroke();
-  c.fillStyle = "#211529";
-  c.font = "16px Jersey";
-  c.textAlign = "center";
-  c.fillText(
-    q.east || tx > mx
-      ? "›"
-      : tx < mx
-        ? "‹"
-        : ty < my
-          ? "↑"
-          : ty > my
-            ? "↓"
-            : "!",
-    0,
-    4,
-  );
-  c.restore();
-}
-
-// The field controls are redrawn on every step. Keep a held direction on
-// the document until release, including when the original button is gone.
 let heldDirection;
 function releaseDirection() {
   clearTimeout(heldDirection);
@@ -382,7 +129,7 @@ document.addEventListener("pointerdown", (event) => {
   const repeat = () => {
     if (ui.className !== "field") return releaseDirection();
     move(...dir);
-    heldDirection = setTimeout(repeat, 155 / speed);
+    heldDirection = setTimeout(repeat, 85 / speed);
   };
   repeat();
 });

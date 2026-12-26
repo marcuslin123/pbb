@@ -6,7 +6,6 @@ function asset(url) {
 }
 const sheet = asset("jjk/atlas.png"),
   poses = asset("fx/poses.png");
-const maps = [0, 1, 2].map((i) => asset("fx/district" + i + ".webp"));
 const lowMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const strikes = asset("fx/strikes.webp");
 const strikeOrder = [
@@ -106,122 +105,102 @@ function segment(ctx, img, sx, sy, w, stride) {
 }
 let step, fieldFrame;
 function walkStep(dx, dy) {
-  step = { dx, dy, start: performance.now(), duration: 150 / speed };
+  step = { dx, dy, start: performance.now(), duration: 85 / speed };
 }
-function district() {
-  return [0, 0, 2, 1, 1, 0, 2, 1, 1, 2, 1, 1, 0, 2, 2, 1, 2][g.zone];
-}
-function tunnel(c) {
-  c.fillStyle = "#19172c";
-  c.fillRect(0, 0, 480, 288);
-  for (let y = 0; y < 18; y++)
-    for (let x = 0; x < 30; x++) {
-      const t = tile(x, y),
-        px = x * 16,
-        py = y * 16;
-      c.fillStyle =
-        t === "tree" ? "#242039" : t === "grass" ? "#61377a" : "#41405c";
-      c.fillRect(px, py, 15, 15);
-      c.fillStyle =
-        t === "tree" ? "#15162c" : t === "grass" ? "#bb65ea" : "#52526f";
-      c.fillRect(px, py, 15, 2);
-      if (t === "tree" && x % 5 === 0) {
-        c.fillStyle = "#7cdcf0";
-        c.fillRect(px + 5, py + 4, 5, 2);
-      }
-    }
-  c.fillStyle = "#ffc565";
-  c.font = "16px Jersey";
-  c.textAlign = "center";
-  c.fillText("◆", 232, 77);
-  c.fillText("EXIT ↓", 232, 251);
-}
+const island = asset("island.webp");
+let facing = 1,
+  path = [];
 function draw(now = performance.now()) {
   cancelAnimationFrame(fieldFrame);
   if (!g || map.hidden) return;
-  let zoom = Math.max(innerWidth / 480, innerHeight / 288);
-  const w = innerWidth / zoom,
-    h = innerHeight / zoom;
-  let density = Math.min(3, zoom * devicePixelRatio);
-  if (map.width !== Math.round(w * density))
-    map.width = Math.round(w * density);
-  if (map.height !== Math.round(h * density))
-    map.height = Math.round(h * density);
-  const [cols, rows] = worldSize();
-  const c = map.getContext("2d");
-  let t =
-    step && !lowMotion.matches ? clamp((now - step.start) / step.duration) : 1;
-  let x = (g.x - (step?.dx || 0) * (1 - t)) * 16 + 8,
-    y = (g.y - (step?.dy || 0) * (1 - t)) * 16 + 8;
+  let z = Math.max(2.2, Math.min(innerWidth / 320, innerHeight / 190));
+  let w = Math.round((innerWidth / z) * 2),
+    h = Math.round((innerHeight / z) * 2);
+  if (map.width !== w || map.height !== h) {
+    map.width = w;
+    map.height = h;
+  }
+  let c = map.getContext("2d"),
+    t = step ? clamp((now - step.start) / step.duration) : 1;
+  let x = g.x - (step?.dx || 0) * (1 - t),
+    y = g.y - (step?.dy || 0) * (1 - t);
   c.setTransform(
-    density,
+    2,
     0,
     0,
-    density,
-    density * Math.min(0, Math.max(w - cols * 16, w / 2 - x)),
-    density * Math.min(0, Math.max(h - rows * 16, h / 2 - y)),
+    2,
+    Math.round(w / 2 - x * 2),
+    Math.round(h / 2 - y * 2),
   );
-  const kind = district();
-  if (g.route) drawTrail(c);
-  else if (g.cave) tunnel(c);
-  else {
-    c.fillStyle = "#192036";
-    c.fillRect(0, 0, 480, 288);
-    if (maps[kind].naturalWidth) c.drawImage(maps[kind], 0, 0, 480, 288);
-    if (night()) {
-      c.fillStyle = "#18145665";
-      c.fillRect(0, 0, 480, 288);
-    }
+  c.fillStyle = "#096aa0";
+  c.fillRect(-2000, -2000, 5400, 5400);
+  c.imageSmoothingEnabled = false;
+  if (island.naturalWidth) {
+    for (let a of [-1, 1])
+      for (let b of [-1, 1]) {
+        c.save();
+        c.translate(
+          a < 0 ? (x < 627 ? 0 : 2508) : 0,
+          b < 0 ? (y < 627 ? 0 : 2508) : 0,
+        );
+        c.scale(a, b);
+        c.drawImage(island, 0, 0);
+        c.restore();
+      }
+  }
+  if (new Date().getHours() < 6 || new Date().getHours() >= 19) {
+    c.fillStyle = "#14144c55";
+    c.fillRect(0, 0, 1254, 1254);
+  }
+  for (let i = 1; i < Math.min(path.length - 2, 25); i += 2) {
+    let [a, b] = path[i];
+    c.fillStyle = "#422539aa";
+    c.beginPath();
+    c.arc(a, b, 2, 0, tau);
+    c.fill();
+    c.fillStyle = "#ffdf64";
+    c.beginPath();
+    c.arc(a, b, 1.35, 0, tau);
+    c.fill();
+  }
+  let list = points(),
+    goal = target();
+  function label(a, b, txt, color) {
+    c.font = "10px Jersey";
     c.textAlign = "center";
-    c.font = "12px Jersey";
-    for (let [cx, txt, color] of [
-      [104, "CLINIC", "#81ffde"],
-      [237, g.zone ? "GATE" : "ARCHIVE", "#ff879e"],
-      [388, "DUEL", "#ffd479"],
-    ]) {
-      c.fillStyle = "#0b0e22ec";
-      c.fillRect(cx - 23, 32, 46, 14);
-      c.fillStyle = color;
-      c.fillText(txt, cx, 43);
-    }
-    actor(c, guide(), 264, 142, 34);
+    let l = c.measureText(txt).width + 9;
+    c.fillStyle = "#0a0d27ed";
+    c.fillRect(a - l / 2, b - 9, l, 12);
+    c.fillStyle = color;
+    c.fillText(txt, a, b);
   }
-  trailDots(c);
-  const stride = Math.sin(t * Math.PI) * (g.steps % 2 ? 1 : -1);
-  const pose = step?.dx
-    ? t === 1
-      ? "side"
-      : "walk"
-    : step?.dy < 0
-      ? "back"
-      : "idle";
-  actor(c, g.team[0].id, x, y + 7, 38, step?.dx || 1, pose, stride);
-  routeMarker(c, now, w, h, x, y);
-  if (!lowMotion.matches) {
-    let wet = rain();
-    c.fillStyle = wet ? "#b7dcff99" : kind === 1 ? "#7efff0bd" : "#ffd7e7ce";
-    for (let i = 0; i < (wet ? 125 : 22); i++) {
-      let u = (i * 137.3 + Math.sin(now * 0.001 + i) * 8) % 480,
-        v = (i * 317 + now * (wet ? 0.22 : 0.012)) % (rows * 16);
-      c.fillRect(u, v, wet ? 0.5 : 1.8, wet ? 6 : 1);
-    }
+  for (let p of list) {
+    if (p.id != null) actor(c, p.id, p.x, p.y, 25, p.x > x ? -1 : 1);
+    label(
+      p.x,
+      p.y - (p.id != null ? 29 : distance(p) < 27 ? 34 : 3),
+      (p.label === goal.label ? "◆ " : "") + (p.main ? names[p.id] : p.type),
+      p.main ? "#ffdf74" : "#9fffee",
+    );
   }
-  if (
-    !g.battle &&
-    (!lowMotion.matches ||
-      !(g.route ? routeImage() : maps[kind]).complete ||
-      !sheet.complete ||
-      !poses.complete)
-  ) {
-    fieldFrame = requestAnimationFrame((timestamp) => {
-      if (
-        ui.className !== "field" &&
-        (g.route ? routeImage() : maps[kind]).complete &&
-        sheet.complete &&
-        poses.complete
-      )
-        return;
-      draw(timestamp);
-    });
-  }
+  c.fillStyle = "#0c153a99";
+  c.beginPath();
+  c.ellipse(x, y, 10, 4, 0, 0, tau);
+  c.fill();
+  c.strokeStyle = "#75ffed";
+  c.lineWidth = 1;
+  c.stroke();
+  actor(
+    c,
+    g.team[0].id,
+    x,
+    y,
+    27,
+    facing || 1,
+    !facing ? "back" : t < 1 ? "walk" : "side",
+    t < 1 ? Math.sin(t * Math.PI) * (g.steps % 2 ? 1 : -1) : 0,
+  );
+  if (t < 1) fieldFrame = requestAnimationFrame(draw);
 }
+for (let img of [island, sheet, poses])
+  img.addEventListener("load", () => draw());

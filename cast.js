@@ -70,7 +70,7 @@ const names = [
   "Gojo - student",
   "Geto - student",
   "Shoko - student",
-  "Gojo - blindfold",
+  "Satoru Gojo",
 ];
 // Each pair gives the fighter's two techniques and their battle effects.
 // A single entry denotes a noncombat role within the barrier.
@@ -149,44 +149,3 @@ const profiles = [
   "Limitless · Blue:smash|Unlimited Void:domain",
 ].map((line) => line.split("|").map((pair) => pair.split(":")));
 const fighters = profiles.flatMap((p, id) => (p.length === 2 ? [id] : []));
-const bosses = [
-  71, 4, 12, 32, 23, 26, 27, 25, 24, 34, 22, 48, 11, 28, 10, 29, 8,
-];
-const towns = [
-  "Tokyo Jujutsu High",
-  "Training Yard",
-  "Exchange Hall",
-  "Yasohachi Bridge",
-  "Underground Mall",
-  "Forest Approach",
-  "Bay Terminal",
-  "Shibuya Crossing",
-  "Platform B5",
-  "Zenin Estate",
-  "Tokyo Colony 1",
-  "Waterfront",
-  "Star Corridor",
-  "Frozen Arcade",
-  "Night Parade",
-  "Prison Realm",
-  "Fukuma Shrine",
-];
-const story = [
-  "Ijichi hands you a ticket stamped 00:00. “A train disappeared under Shibuya. Every passenger is still calling home. Find Maki in the training yard.”",
-  "Maki lowers her weapon. “That wasn’t me you fought. The curtain copies anyone who crosses it.” A second set of footsteps follows you east.",
-  "Todo’s echo claps once. The training hall becomes a station. On the wall, someone has scratched the same word 103 times. HOME.",
-  "Eso dissolves into blood. A conductor’s log floats to the surface. The train has 104 passengers. Only 103 boarded.",
-  "Choso recognizes a smear on the ticket. “My brother’s blood. Someone used it to give these copies a body.”",
-  "Roots have grown through the tracks. Cut open, each one plays the last voicemail a passenger sent.",
-  "The tide falls away. You find a child’s drawing of a white-haired man holding a station door open.",
-  "Jogo’s flames expose a second curtain stitched beneath the street. Its anchor is moving with the train.",
-  "Mahito laughs with a hundred voices. “When you erase a copy, where do you think its memories go?” The first phone stops ringing.",
-  "The Zenin archive lists a binding vow. One passenger must stay on the train for everyone else to leave.",
-  "Higuruma finds a loophole. “It says passenger. It never says human.” The extra name on the manifest is yours.",
-  "Lightning restarts the station clock. A recording of you steps off the train. It remembers every battle you lost.",
-  "Toji cuts through the curtain. Behind it, Gojo is holding a door against a tide of copies. His hands are shaking.",
-  "Uraume has frozen every ticket except one. Sukuna’s seal is burned into the paper.",
-  "Geto’s voice comes through the speakers. “Leave your echo here and go home.” The mouth keeps moving after the recording ends.",
-  "Kenjaku built the line to smuggle Sukuna through the barrier inside a human memory. You have one stop to break the vow.",
-  "The doors slide open. Your double takes your hand. “I remember home too.” Someone has to stay behind.",
-];

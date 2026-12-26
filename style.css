@@ -941,3 +941,162 @@ section:has(.itinerary) button {
     bottom: auto;
   }
 }
+#map {
+  image-rendering: pixelated;
+}
+.field .quest {
+  bottom: 14vh;
+  font-size: clamp(18px, 2.7vh, 26px);
+  padding: 7px 12px;
+}
+section:has(.atlas) {
+  width: min(96vw, 1100px);
+  padding: 14px;
+}
+.atlas {
+  display: grid;
+  grid-template-columns: 1fr minmax(240px, 32%);
+  gap: 12px;
+  align-items: center;
+}
+.isle {
+  position: relative;
+}
+.isle img {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+}
+.isle button,
+.isle span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  width: 27px;
+  min-height: 27px;
+  font-size: 18px;
+  padding: 0;
+}
+.isle span {
+  pointer-events: none;
+  color: #74ffff;
+  text-shadow: 0 1px 4px black;
+  font-size: 26px;
+}
+.atlas > div + div button {
+  width: 100%;
+  justify-content: flex-start;
+  font-size: 19px;
+  padding: 5px;
+  margin-top: 4px;
+  min-height: 33px;
+}
+.intent {
+  color: #fff3d6;
+  margin: 6px 0;
+}
+.intent strong {
+  color: #ff929e;
+  font-weight: 400;
+}
+#deck .moves {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+#deck .moves button {
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+}
+#deck button.risk {
+  box-shadow: inset 0 0 0 2px #ee7d64;
+}
+#deck button.risk small {
+  color: #ffaf85;
+}
+@media (max-width: 760px) {
+  .atlas {
+    display: block;
+  }
+  .field .quest {
+    bottom: calc(4vh + 100px);
+  }
+  .action button {
+    max-width: 45vw;
+  }
+  #deck .moves {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  #deck .moves button {
+    grid-column: span 2;
+    font-size: 16px;
+  }
+  #deck .moves button:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  .report {
+    font-size: 15px;
+  }
+  .intent {
+    font-size: 16px;
+  }
+}
+@media (max-height: 540px) {
+  .field .quest {
+    top: 2vh;
+    bottom: auto;
+    font-size: 16px;
+  }
+  .field .tag:not(.right) {
+    display: none;
+  }
+  #deck .moves {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  #deck .moves button:nth-child(n) {
+    grid-column: auto;
+  }
+  .intent {
+    margin: 0;
+  }
+}
+.damage {
+  position: absolute;
+  top: 39%;
+  font-size: clamp(32px, 6vh, 70px);
+  color: #ffe89c;
+  text-shadow:
+    0 3px 0 #160d20,
+    0 0 15px #fe2032;
+  pointer-events: none;
+  animation: damage 0.9s both;
+}
+@keyframes damage {
+  0% {
+    transform: translate(-50%, 40%) scale(1.4);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -70%);
+  }
+}
+@media (max-width: 760px) {
+  .report span:last-child:not(:empty) {
+    display: block;
+  }
+  #deck {
+    max-height: 46dvh;
+  }
+}
+.field .quest {
+  height: fit-content;
+  top: auto;
+}
+@media (max-height: 540px) {
+  .field .quest {
+    top: 2vh;
+  }
+}

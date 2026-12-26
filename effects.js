@@ -15,9 +15,17 @@ function cycleEffects() {
   } catch {}
 }
 function stage() {
-  return g.cave
-    ? 10
-    : [9, 9, 9, 8, 10, 9, 10, 8, 10, 9, 8, 8, 9, 10, 9, 10, 9][g.zone];
+  return g.y < 210
+    ? 14
+    : g.y > 900 && g.x > 400
+      ? 15
+      : g.x < 400 && g.y > 750
+        ? 16
+        : (g.y < 445 && g.x < 600) || g.y > 720
+          ? 13
+          : g.x > 900 && g.y > 450
+            ? 8
+            : 9;
 }
 const realms = {
   71: 0,
