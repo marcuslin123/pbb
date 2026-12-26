@@ -1,21 +1,19 @@
-# Duskbound — Echoes of the Vale
+# Jujutsu Kaisen · Midnight Veil
 
-[Play on GitHub Pages](https://marcuslin123.github.io/pbb/). A single-player browser RPG. No build or server dependencies. For local play, serve this folder with `python3 -m http.server 8080` and open http://localhost:8080.
+[Play Midnight Veil](https://marcuslin123.github.io/pbb/) or [open the original Duskbound](https://marcuslin123.github.io/pbb/duskbound/). This is an unofficial, single-player fan RPG with an original story. It includes spoilers and character forms from later arcs. Character references come from the supplied group illustration and the [official character directory](https://jujutsukaisen.jp/character/). Techniques, costs, effects and progression are adapted for turn-based play.
 
-## First steps
+## First mission
 
-Choose a difficulty and a companion. Walk with WASD or the arrow keys. Approach a door or character and press E. Use Esc or M for the menu. Touch controls appear on small screens.
+Choose Yuji, Megumi or Nobara. Move with WASD, arrows or touch controls. Press E near a door or person. Open Menu with M or Escape. Walk east to the Training Yard or use Menu → Travel. Approach the red GATE and enter the barrier.
 
-Head east from Willowbank to Lowbell. Walk through tall grass to hunt, weaken a creature and use an orb. REST heals the party and replaces spent orbs. Set your lead or change held gear in Team & storage. Extra captures go to storage. Train the first twelve species to level 12 to evolve. Bring two companions back to the lab for an egg. The DUEL building offers single battles and double battles with an automatic partner.
+Strike builds two momentum. Each fighter has two moves that spend two or four momentum. To combine Hairpin with Resonance, build momentum first, then use a medkit between them to keep the mark. Effects and damage values are game rules. NPC support roles are listed in the archive.
 
-Each gym opens the next road. Look beyond the eastern rooftops for grottoes. Find three relics before the final decision for another ending. You can keep exploring after the ending.
+## Recruitment and exploration
 
-## Saving
+Defeat mission bosses to recruit their echoes. Use Patrol or walk through violet grass to find others. Lower their HP, then spend a binding vow to recruit. The clinic restores health and vows. Manage the six-person squad and reserves in Menu. The archive contains 59 combat entries and 13 support entries, including alternate versions. DUEL offers single and partner battles. Explore tunnels behind DUEL in three different districts for an additional ending.
 
-The game autosaves in this browser, including during battles. Use Menu → Export save to back up your game before changing devices or clearing browser data. On the title screen use Load Save to import a file or recover the previous autosave. Localhost and GitHub Pages have separate saves. Private browsing may discard progress. Hardcore defeat clears both local save slots.
+## Storage and hosting
 
-## Prototype scope
+Progress saves after moves and battle turns to the current browser. Export a JSON file from Menu before changing device or clearing storage. Load Save can import it or recover the previous autosave. Hardcore defeat deletes the current campaign and backup. The original game uses its own save key.
 
-Two regions share a compact town template. There are 16 gyms, 16 base creatures, 12 evolutions and three endings. Story scenes are text based. Battle stats, breeding and double battles are simplified. No online services or sound.
-
-Jersey 10 is bundled under the SIL Open Font License in OFL.txt.
+Static site. Serve locally with `python3 -m http.server 8080`. The browser loads the 8-column sprite atlas in jjk/atlas.png. Cast and technique order in cast.js matches jjk/roster.json. The game uses individual idle poses and CSS battle effects. Jersey 10 is bundled under the SIL Open Font License in OFL.txt.
