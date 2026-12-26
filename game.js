@@ -234,7 +234,7 @@ function intro(mode) {
 function choose(mode) {
   popup(
     "Choose your first-year",
-    "The others can join you on patrol.",
+    "Your mission is to rescue the passengers. Choose who will lead the search.",
     [0, 1, 2]
       .map((id) =>
         btn(
@@ -261,7 +261,7 @@ function start(mode, id) {
     mode,
     zone: 0,
     cleared: 0,
-    x: 14,
+    x: 15,
     y: 9,
     steps: 0,
     team: [create(id, 5)],
@@ -271,11 +271,6 @@ function start(mode, id) {
     streak: 0,
   };
   resume(g);
-  notice(
-    "Tokyo Jujutsu High",
-    story[0] +
-      "<br><br>Move with WASD or arrows. Press E near people and doors. Patrol the violet grass to recruit allies, or head east to your first mission.",
-  );
 }
 function resume(s = read() || read(key + ".bak")) {
   step = null;
@@ -327,6 +322,7 @@ function tile(x, y) {
   return "field";
 }
 function nearby() {
+  if (!g.cave && g.y === 9 && Math.abs(g.x - 16) <= 1) return "npc";
   for (let [a, b] of [
     [0, 0],
     [0, -1],
@@ -337,6 +333,7 @@ function nearby() {
     let t = tile(g.x + a, g.y + b);
     if (["gym", "tower", "npc", "heal", "hole", "star"].includes(t)) return t;
   }
+  if (tile(g.x, g.y) === "grass") return "grass";
 }
 function field() {
   save();
@@ -345,11 +342,17 @@ function field() {
     hint = {
       gym: g.zone ? "Mission" : "Archive",
       npc: "Talk",
-      tower: "Battle Tower",
+      grass: "Optional patrol",
+      tower: "Optional duel",
       heal: "Rest & refill",
       hole: g.cave ? "Leave cave" : "Explore",
       star: "Touch relic",
     }[n];
+  if (
+    (n === "npc" && objective().target === "npc") ||
+    (n === "gym" && objective().target === "gate")
+  )
+    hint = null;
   show(
     "<div class=tag>" +
       (g.cave ? "Sealed tunnel" : towns[g.zone]) +
@@ -364,6 +367,7 @@ function field() {
           "/16 cleared") +
       "</small></div>" +
       btn("Menu", "menu()", "tag right") +
+      tracker() +
       "<div class=hint>" +
       (hint
         ? btn("E · " + hint, "act()", "gold")
@@ -375,7 +379,7 @@ function field() {
       btn("↓", "move(0,1)") +
       btn("→", "move(1,0)") +
       '</div><div class="pad action">' +
-      btn(hint || "E", "act()", "gold") +
+      btn(hint || "Journal", hint ? "act()" : "journal()", "gold") +
       "</div>",
     "field",
   );
@@ -409,7 +413,6 @@ function move(dx, dy) {
   Object.assign(g, { x, y });
   g.steps++;
 
-  if (t === "grass" && roll(100) < 26) return patrol();
   field();
 }
 let last = 0;
@@ -500,9 +503,10 @@ function guide() {
 }
 function act() {
   let z = g.zone,
-    lv = 4 + 2 * z,
-    id = bosses[z];
+    lv = 4 + 2 * z;
   switch (nearby()) {
+    case "grass":
+      return patrol();
     case "heal":
       [...g.team, ...g.box].forEach(heal);
       g.contacts = 8;
@@ -515,21 +519,10 @@ function act() {
     case "gym":
       if (!z) return archive();
       if (z <= g.cleared) return notice("Curtain lifted", story[z]);
-      return popup(
-        "Mission " + z + " · " + towns[z],
-        pic(id) +
-          "<br>" +
-          names[id] +
-          " · Lv " +
-          lv +
-          "<br><small>" +
-          profiles[id].map((p) => p[0]).join(" / ") +
-          "</small>",
-        btn("Enter barrier", "mission()", "gold") + btn("Leave", "field()"),
-      );
+      return missionBrief();
     case "tower":
       return popup(
-        "Battle Tower",
+        "Battle Tower · Optional",
         "Streak · " +
           g.streak +
           "<br>Each win raises the next opponent’s level. Your partner acts automatically in doubles.",
@@ -540,13 +533,15 @@ function act() {
           btn("Leave", "field()"),
       );
     case "npc":
+      if (!z && !g.cleared) return briefing();
       return popup(
         names[guide()],
         pic(guide()) +
           "<br>" +
-          story[g.cleared] +
-          "<br><small>The tunnel is behind the DUEL building. Collect three seals to reach Gojo.</small>",
-        btn("Patrol", "patrol()", "gold") + btn("Move on", "field()"),
+          objective().goal +
+          "<br><br><small>Optional · The clinic heals your team. DUEL is for training. Find seals in three tunnels behind the duel halls to reach Gojo.</small>",
+        btn(objective().action, objective().run, "gold") +
+          btn("Move on", "field()"),
       );
     case "hole":
       step = null;
@@ -568,7 +563,8 @@ function act() {
           " found.",
       );
     default:
-      menu();
+      if (objective().target === "npc") return briefing();
+      journal();
   }
 }
 function mission() {
@@ -592,14 +588,7 @@ function tower(count) {
   );
 }
 function menu() {
-  let goal =
-    g.cleared === 16
-      ? g.ending
-        ? "Case closed. Revisit the ending in Journal."
-        : "Open Journal to decide who stays."
-      : g.zone <= g.cleared
-        ? "Head east to " + towns[g.zone + 1] + "."
-        : "Enter the red GATE north of the road.";
+  let goal = objective().goal;
   popup(
     towns[g.zone],
     goal +
@@ -623,12 +612,26 @@ function menu() {
   );
 }
 function journal() {
-  popup(
-    "Case file · " + g.cleared + "/16",
-    story[g.cleared] +
-      "<br><br><small>Patrol to meet character echoes. Lower their HP and offer a binding vow. The clinic refills vows. Boss echoes join on victory. Search the tunnels behind DUEL in three districts for a third ending.</small>",
-    (g.cleared === 16 ? btn("Last train", "ending()", "gold") : "") +
-      btn("Back", "menu()"),
+  show(
+    "<h2>The last train</h2><p>Find the 103 missing passengers and break the curse under Shibuya.</p>" +
+      tracker() +
+      '<p class="guide">The gold diamond marks the story. The red gate starts each mission. The clinic restores HP and binding vows. Duels and violet grass are optional training. In the grass, press E or tap Optional patrol to seek allies. Explore three different tunnels behind the duel halls for Gojo’s key.</p>' +
+      btn("Resume", "field()", "gold") +
+      btn("Menu", "menu()") +
+      story
+        .slice(1, g.cleared + 1)
+        .reverse()
+        .map(
+          (entry, i) =>
+            "<details><summary>✓ " +
+            (g.cleared - i) +
+            " · " +
+            cases[g.cleared - i][0] +
+            "</summary><p>" +
+            entry +
+            "</p></details>",
+        )
+        .join(""),
   );
 }
 function archive() {
@@ -861,8 +864,13 @@ function fight(msg = "") {
       stats(e) +
       (b.pair && b.foes[1] ? stats(b.foes[1]) : "") +
       "</div><p class=log>" +
-      (msg || "Strike to build momentum. Spend it on techniques.") +
-      "</p><div class=energy>Momentum " +
+      (msg ||
+        (b.kind === "gym" && g.zone === 1
+          ? "Maki’s echo blocks the tracks."
+          : "Strike to build momentum. Spend it on techniques.")) +
+      "</p>" +
+      battleTip(b, m) +
+      "<div class=energy>Momentum " +
       b.energy +
       "/5 · " +
       b.foes.length +
@@ -1057,7 +1065,12 @@ async function turn(n) {
       g.streak = 0;
       Object.assign(g, { x: 6, y: 8, cave: false });
       retreat();
-      return notice("Defeat", "Shoko brought your squad back to the clinic.");
+      return popup(
+        "Back at the clinic",
+        "Shoko healed your squad.<br>" + objective().goal,
+        btn(objective().action, objective().run, "gold") +
+          btn("Explore", "field()"),
+      );
     }
     g.team.sort((a, b) => Number(!a.hp) - Number(!b.hp));
   }
@@ -1092,10 +1105,8 @@ function win(text) {
   save();
   draw();
   if (kind === "gym" && g.cleared === 16) return ending();
-  notice(
-    kind === "gym" ? "Curtain lifted · " + g.zone + "/16" : "Battle over",
-    text,
-  );
+  if (kind === "gym") return afterMission(text);
+  notice("Battle over", text);
 }
 function ending(choice = g.ending) {
   if (!choice)

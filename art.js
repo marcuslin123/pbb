@@ -193,6 +193,7 @@ function draw(now = performance.now()) {
       ? "back"
       : "idle";
   actor(c, g.team[0].id, x, y + 7, 38, step?.dx || 1, pose, stride);
+  routeMarker(c, now, w, h, x, y);
   if (!lowMotion.matches) {
     let wet = rain();
     c.fillStyle = wet ? "#b7dcff99" : kind === 1 ? "#7efff0bd" : "#ffd7e7ce";

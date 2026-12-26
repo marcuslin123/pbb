@@ -4,13 +4,13 @@
 
 ## First mission
 
-Choose Yuji, Megumi or Nobara. Move with WASD, arrows or touch controls. Press E near a door or person. Open Menu with M or Escape. Walk east to the Training Yard or use Menu → Travel. Approach the red GATE and enter the barrier.
+Choose Yuji, Megumi or Nobara. Follow the gold diamond and the story card. Talk to Ijichi, ride with him to the Training Yard, and enter the red gate to rescue Maki. Each mission has a briefing and a direct travel option. The Journal recaps completed chapters. Move with WASD, arrows or touch controls. Press E near a door or person. Open Menu with M or Escape.
 
 Strike builds two momentum. Each fighter has two moves that spend two or four momentum. To combine Hairpin with Resonance, build momentum first, then use a medkit between them to keep the mark. Effects and damage values are game rules. NPC support roles are listed in the archive.
 
 ## Recruitment and exploration
 
-Defeat mission bosses to recruit their echoes. Use Patrol or walk through violet grass to find others. Lower their HP, then spend a binding vow to recruit. The clinic restores health and vows. Manage the six-person squad and reserves in Menu. The archive contains 59 combat entries and 13 support entries, including alternate versions. DUEL offers single and partner battles. Explore tunnels behind DUEL in three different districts for an additional ending.
+Defeat mission bosses to recruit their echoes. Use Patrol or press E in violet grass to seek other echoes. Walking through grass alone is safe. Lower their HP, then spend a binding vow to recruit. The clinic restores health and vows. Manage the six-person squad and reserves in Menu. The archive contains 59 combat entries and 13 support entries, including alternate versions. DUEL offers single and partner battles. Explore tunnels behind DUEL in three different districts for an additional ending.
 
 ## Storage and hosting
 
