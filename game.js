@@ -26,6 +26,14 @@ function show(html, mode = "modal") {
   ui.innerHTML = mode === "modal" ? "<section>" + html + "</section>" : html;
 }
 function pic(id) {
+  if (id >= 72)
+    return (
+      '<span class="sprite curse" style="background-position:' +
+      ((id - 72) % 3) * 50 +
+      "% " +
+      Math.floor((id - 72) / 3) * 100 +
+      '%"></span>'
+    );
   return (
     '<span aria-hidden="true" class="sprite" style="background-position:' +
     ((id % 8) * 100) / 7 +
@@ -219,6 +227,7 @@ function valid(s) {
     e = b?.foes?.[0];
   return (
     s?.version === 3 &&
+    validHunt(s.hunt, num) &&
     num(s.mode, 3) &&
     num(s.x, 1254) &&
     num(s.y, 1254) &&
@@ -304,13 +313,16 @@ function resume(s = read() || read(key + ".bak")) {
   step = null;
   g = s;
   initLife();
+  initHunt();
   for (let id of ["brand", "tools", "glow"]) $(id).hidden = true;
   map.hidden = false;
   draw();
   if (g.battle) fight();
+  else if (g.hunt.sighting) sighting();
   else field();
 }
 function field() {
+  delete g.hunt.sighting;
   save();
   let p = target(),
     n = nearby();
@@ -329,19 +341,26 @@ function field() {
       "<br><small>" +
       (unsafe
         ? "Save failed · Export now"
-        : names[g.team[0].id] + " · Lv " + g.team[0].lv) +
+        : timeText() + " · Lv " + g.team[0].lv) +
       "</small></div>" +
-      btn("Menu", "menu()", "tag right") +
+      '<div class="tag right fieldtools">' +
+      btn("Quests", "questLog()", "next") +
+      btn("Menu", "menu()") +
+      "</div>" +
       "<div class=quest><div><small>" +
-      (g.room
-        ? "Explore · " + place()
-        : p.main
-          ? chapters[phase()]
-          : "Optional · Walking route") +
+      (g.hunt.track >= 0
+        ? jobs[g.hunt.track].title
+        : g.room
+          ? "Explore · " + place()
+          : p.main
+            ? chapters[phase()]
+            : "Optional · Walking route") +
       "</small>" +
-      (g.room
-        ? "Exit through the south doorway"
-        : p.label + " · " + (p.main ? names[p.id] : p.type)) +
+      (g.hunt.track >= 0
+        ? objectiveText(g.hunt.track)
+        : g.room
+          ? "Exit through the south doorway"
+          : p.label + " · " + (p.main ? names[p.id] : p.type)) +
       "</div>" +
       btn("Map", "journal()", "next") +
       "</div><div class=hint>" +
@@ -400,6 +419,7 @@ function move(dx, dy) {
     );
     if (door) return cross(door.k);
   }
+  if (tryEncounter()) return;
   walkStep(dx, dy);
   field();
 }
@@ -468,6 +488,8 @@ document.addEventListener("keydown", (e) => {
   }
   if (k === "escape") menu();
   if (k === "m") journal();
+  if (k === "q") questLog();
+  if (k === "f") fieldNotes();
 });
 window.onresize = () => {
   if (g?.battle) drawArena();
@@ -506,11 +528,14 @@ function max(m) {
       g.found.length * 3 +
       g.training * 2 +
       g.secrets.length * 2 +
-      g.bonds[m.id] * 3
+      g.bonds[m.id] * 3 +
+      Math.min(10, Math.floor(g.hunt.points / 4)) +
+      (done(5) ? 5 : 0) +
+      (g.hunt.choice === 1 ? 6 : 0)
   );
 }
-function battle(pair = false) {
-  let p = nearby();
+function battle(pair = false, wild = null) {
+  let p = wild ? { id: wild } : nearby();
   if (!p) return;
   let a = g.team[0],
     id =
@@ -529,12 +554,15 @@ function battle(pair = false) {
           : a.lv;
   a.hp = max(a);
   let cap = 72 + (lv - 5) * 7 + (p.i === 9 ? 15 : 0);
+  if (wild)
+    cap = Math.round(cap * (wild < 72 ? 1.28 : wild === 77 ? 1.12 : 0.76));
   g.battle = {
+    wild: !!wild,
     foes: [{ id, lv, cap, hp: cap }],
     i: p.i,
     j: p.j,
     turn: 0,
-    energy: bells() ? 3 : 2,
+    energy: (bells() ? 3 : 2) + (wild && night() && done(2) ? 1 : 0),
     kit: 1,
     last: 5,
     lock: 0,
@@ -566,6 +594,7 @@ function plan() {
   if (b.turn === 0) b.intent = fav;
   b.power = Math.round(
     ((b.i === 9 && e.hp <= max(e) / 2 ? 5 : 0) +
+      (b.wild && e.id === 77 ? b.turn * 2 : 0) +
       [14, 8, 26, 16][b.intent] +
       (e.lv - 5) * 1.1 +
       Math.max(0, b.turn - 7) * 3) *
@@ -588,7 +617,13 @@ function fight() {
     fighterBar(m) +
     (b.pair ? reserveBar(g.team[1]) : "") +
     "</div><div class=round>" +
-    (b.pair ? "Tag team" : b.i != null ? year(e.id) : "Practice") +
+    (b.wild
+      ? grade(e.id)
+      : b.pair
+        ? "Tag team"
+        : b.i != null
+          ? year(e.id)
+          : "Practice") +
     "<small>" +
     place() +
     " · Turn " +
@@ -613,6 +648,7 @@ function fight() {
     tip = "Root drain · Strike to prevent 10 HP recovery.";
   if (b.i === 8 && k === 0 && e.hp <= max(e) / 2)
     tip = "Second wind · Quick hits pierce Counter.";
+  if (b.wild) tip = wildTip(e.id, k, tip);
   let labels = [
     "Strike",
     ...profiles[m.id].map((a) => a[0]),
@@ -624,7 +660,7 @@ function fight() {
     ["Delayed hit", "Summon for 3 turns", "Mark for Resonance"][m.id],
     ["Burst damage", "Domain · boost summons", "Detonate mark"][m.id],
     b.lock ? "Recovering" : "+2 CE · Reflect",
-    g.notes.includes(4) ? "Heal 55%" : "Heal 40%",
+    "Heal " + ((g.notes.includes(4) ? 55 : 40) + (done(0) ? 10 : 0)) + "%",
   ];
   $("deck").innerHTML =
     "<div class=report><span>Energy " +
@@ -667,6 +703,9 @@ function fight() {
       )
       .join("") +
     "</div>" +
+    (supportReady()
+      ? btn(supportLabel() + " · Assist", "support()", "next relay")
+      : "") +
     (b.pair && g.team[1]?.hp
       ? b.energy
         ? btn(
@@ -712,7 +751,7 @@ function resolveTurn(n) {
       incoming *= 2;
       tag = "Feinted";
     } else if (k === 2) {
-      hit = 19;
+      hit = done(3) ? 23 : 19;
       incoming = 0;
       tag = "Reflected";
     } else {
@@ -725,7 +764,10 @@ function resolveTurn(n) {
     b.kit--;
     m.hp = Math.min(
       max(m),
-      m.hp + Math.ceil(max(m) * (g.notes.includes(4) ? 0.55 : 0.4)),
+      m.hp +
+        Math.ceil(
+          max(m) * ((g.notes.includes(4) ? 0.55 : 0.4) + (done(0) ? 0.1 : 0)),
+        ),
     );
     tag = "Healed";
   }
@@ -753,7 +795,24 @@ function resolveTurn(n) {
       Math.floor((m.lv - 5) * 0.65) +
       g.training +
       g.bonds[m.id] +
-      (g.notes.includes(6) ? 2 : 0);
+      (g.notes.includes(6) ? 2 : 0) +
+      (done(4) && b.turn >= 5 ? 3 : 0);
+  if (b.wild) {
+    if (k === 3 && incoming && [72, 26].includes(e.id)) {
+      e.hp = Math.min(max(e), e.hp + 8);
+      tag = "Drained 8 HP";
+    }
+    if (k === 3 && incoming && [76, 24].includes(e.id)) {
+      b.energy = Math.max(0, b.energy - 2);
+      tag = "Energy stolen";
+    }
+    if (k === 1 && (n === 1 || n === 2) && [74, 27].includes(e.id)) hit += 8;
+    if (k === 2 && n === 3 && [73, 25].includes(e.id)) hit += 6;
+    if (k === 0 && n !== 3 && e.id === 75) {
+      b.energy = Math.max(0, b.energy - 1);
+      tag = "Chilled";
+    }
+  }
   if (b.echo) {
     if (m.id === 0) hit += 9;
     if (m.id === 1) hit += n === 2 ? 15 : 5;
@@ -765,7 +824,7 @@ function resolveTurn(n) {
     b.echo--;
   }
   if (n === 1 && !read) b.echo = [1, 3, 3][m.id];
-  b.energy = Math.min(6, b.energy + [2, -2, -4, 2, 0][n]);
+  b.energy = Math.max(0, Math.min(6, b.energy + [2, -2, -4, 2, 0][n]));
   b.prior = b.last;
   b.last = n;
   b.lock = Number(n === 3);
@@ -827,6 +886,7 @@ async function turn(n) {
         btn("Title", "titleScreen()", "gold"),
       );
     }
+    if (b.wild) return patrolResult(b, win);
     let msg = win
       ? "Training complete."
       : "Shoko patched you up. You can challenge the same opponent again.";
@@ -844,6 +904,9 @@ async function turn(n) {
         g.wins.push(b.i);
         m.lv++;
         msg = scenes[p];
+        if (p === 7 && g.hunt.choice)
+          msg +=
+            " Ren is waving a red flag from the breakwater, guiding the last boat home.";
       } else {
         g.training = Math.min(3, g.training + 1);
         msg += " " + g.training + "/3 training points.";
@@ -853,7 +916,13 @@ async function turn(n) {
       msg =
         "The guardian sinks into the water. Open the chest by the waterfall.";
     if (b.pair && win)
-      msg += " " + names[g.partner] + " · Bond " + g.bonds[g.partner] + "/5";
+      msg +=
+        (g.room === 1 ? progressTasks("pair", 0) : "") +
+        " " +
+        names[g.partner] +
+        " · Bond " +
+        g.bonds[g.partner] +
+        "/5";
     m.hp = max(m);
     save();
     draw();

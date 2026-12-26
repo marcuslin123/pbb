@@ -38,7 +38,7 @@ const chapters = [
 const scenes = [
   "Gojo flicks a paper slip across the courtyard. “You drew a second-year. They’ve watched you train. Show them something new.”",
   "Your opponent stamps your card. Three judges raise flags across the island. Win at any two of the meadow, station and pagoda to qualify.",
-  "A judge hands you a seal. Something inside it clicks like a little wooden clock.",
+  "A judge hands you a seal. It ticks like a little clock. Under the wax, a seventh name has been scratched out.",
   "Two seals lock together. A third-year whistles from the shrine steps. “You made the cut. See you and the harbor captain in round two.”",
   "",
   "The wind shifts. A black thread unspools from the back of the judge’s flag and snakes out toward the sea.",
@@ -108,6 +108,8 @@ function nearby() {
     .sort((a, b) => distance(a) - distance(b))[0];
 }
 function target() {
+  if (g.hunt.track >= 0) return questGoal(g.hunt.track);
+  if (/^hunt[0-5]$/.test(g.pin)) return regionTarget(+g.pin[4]);
   let list = points();
   return list.find((p) => p.label === g.pin) || list[0];
 }
@@ -168,7 +170,7 @@ function act() {
         scenes[0] +
         "<br><br>Walk west to the school gate. Your draw is <b>" +
         names[g.draw[1]] +
-        "</b>. Walk north through the gate to enter the dojo for optional team training.",
+        "</b>. Walk north through the gate to enter the dojo for team training. Shoko has a case near the gate. Look for ! markers or open Quests.",
       btn("Head out", "field()", "gold"),
     );
   }
@@ -187,7 +189,7 @@ function act() {
       "Shoko Ieiri",
       pic(36) +
         "<br>“I’ll patch you up between rounds. There are three protective charms on the island. Try the waterfall, the old mill and the end of the pier.”",
-      btn("Map", "journal()", "gold") + btn("Back", "field()"),
+      offer(36) + btn("Map", "journal()", "gold") + btn("Back", "field()"),
     );
   let id = p.j === 4 ? g.champion : p.id;
   popup(
@@ -215,9 +217,12 @@ function finish(n) {
   save();
   popup(
     "Exchange champion",
-    n === 1
+    (n === 1
       ? "Your name is etched into the cup. Next year, the rookies will draw you."
-      : "At roll call, every student wears a sliver of the cup. Even the rivals who tried to knock you out.",
+      : "At roll call, every student wears a sliver of the cup. Even the rivals who tried to knock you out.") +
+      (g.hunt.choice
+        ? "<br><br>" + epilogue()
+        : "<br><br>The clock skips a minute. Someone is still missing. Check your casebook."),
     btn("Free roam", "field()", "gold"),
   );
 }
@@ -260,6 +265,7 @@ function journal() {
   );
 }
 function pin(i) {
+  g.hunt.track = -1;
   g.pin = points()[i].label;
   field();
 }
@@ -278,6 +284,8 @@ function menu() {
       "/3 training<br>Best circuit streak " +
       g.best,
     btn("Resume", "field()", "gold") +
+      btn("Quests", "questLog()", "next") +
+      btn("Field guide", "fieldNotes()") +
       btn("Squad", "squad()") +
       btn("Discoveries", "discoveries()") +
       btn("Map", "journal()") +

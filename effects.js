@@ -15,6 +15,7 @@ function cycleEffects() {
   } catch {}
 }
 function stage() {
+  if (g.battle?.wild) return [13, 14, 8, 16, 15, 9][biome()];
   if (g.room === 1) return 17;
   if (g.room === 7) return 18;
   return g.y < 210

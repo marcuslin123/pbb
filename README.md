@@ -27,3 +27,11 @@ Walk off the roads or hold two direction keys to move diagonally. The coastline,
 In Menu → Squad, choose another first-year. Talk to Yaga inside the school dojo, or challenge an outdoor practice opponent, and select Team duel. Tagging costs one energy and clears your active technique effect. Both opponents must fall. Your reserve automatically takes over if your lead falls. Victory raises your partner’s bond up to rank five. Tournament matches remain singles.
 
 The save keeps your current room, discoveries, partner, bonds and active battle. Earlier Exchange Event saves load with empty discovery records. If terrain changes leave an old position blocked, the game relocates the player to nearby open ground.
+
+## The missing minute
+
+Open Quests (Q) to find a witness. Start with Shoko west of the school gate. Talk to the quest giver, accept the job, follow the trail and return in person to report. Six independent cases unlock a seventh after three reports. You can keep playing after either ending. Finding a witness on the map only changes your trail.
+
+Open the field guide (F, or Menu → Field guide) for regional sightings, hunting routes, exorcism records and the option to rest. The island clock starts at local time on your first visit. Each outdoor step advances it two minutes. Day runs from 06:00 until 18:00. Encounters roll on eligible steps outside safe areas at 3% by day and 5% at night. The odds in the guide are conditional on a sighting. There is a 24-step cooldown after each one. Slip away to skip a battle. Hardcore losses still end the run.
+
+Choose a partner under Menu → Squad. Wins in team duels and case reports increase bonds. At bond one your partner can assist once per wild fight from the second turn. Use Talk in Squad to hear their memories and review the effect.

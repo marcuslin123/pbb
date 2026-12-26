@@ -294,10 +294,12 @@ function discover(p) {
     );
   if (p.inspect) {
     if (!g.notes.includes(k)) g.notes.push(k);
+    let report = progressTasks("inspect", k);
     save();
     return popup(
       p.type,
       doors[k][6] +
+        report +
         "<br><br>" +
         (bells()
           ? "The three bells resonate. Start every battle with one extra energy."
@@ -314,7 +316,8 @@ function discover(p) {
   popup(
     names[p.id],
     "<div class=speak>" + pic(p.id) + "</div>“" + line + "”",
-    btn("Ask more", "more(" + p.id + ")") +
+    (g.room ? offer(p.id) : "") +
+      btn("Ask more", "more(" + p.id + ")") +
       (!k
         ? btn("Team duel", "battle(true)", "gold") + btn("Squad", "squad()")
         : "") +
@@ -343,7 +346,7 @@ function more(id) {
 function squad() {
   popup(
     "Tag team",
-    "Enter the school dojo or visit a sparring partner for 2 vs 2. Tag to switch fighters before attacking. Both teammates share energy. Each bond rank adds 3 HP and 1 damage.",
+    "Enter the school dojo or visit a sparring partner for 2 vs 2. Tag to switch fighters before attacking. Both teammates share energy. Each bond rank adds 3 HP and 1 damage. Resolve a case or win a team duel to unlock a partner assist on curse hunts.",
     [0, 1, 2]
       .filter((id) => id !== g.team[0].id)
       .map((id) =>
@@ -353,7 +356,9 @@ function squad() {
           id === g.partner ? "pick gold" : "pick",
         ),
       )
-      .join("") + btn("Back", "field()"),
+      .join("") +
+      btn("Talk to " + names[g.partner], "campfire()", "next") +
+      btn("Back", "field()"),
   );
 }
 // Patrols pause when approached so that a moving character can be interviewed.
@@ -540,7 +545,12 @@ function drawRoom(c, w, h, x, y, t, now, label) {
       c.save();
       c.translate(p.x, p.y - (p.talk ? 58 : distance(p) < 50 ? 53 : 16));
       c.scale(1.8, 1.8);
-      label(0, 0, p.talk ? names[p.id] : "✦ " + p.type, "#ffec95");
+      label(
+        0,
+        0,
+        p.talk ? questSign(p.id) + names[p.id] : "✦ " + p.type,
+        "#ffec95",
+      );
       c.restore();
     }
   }

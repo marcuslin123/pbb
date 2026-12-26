@@ -1160,3 +1160,123 @@ section:has(.atlas) {
     font-size: 18px;
   }
 }
+.fieldtools {
+  display: flex;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border: 0;
+}
+.fieldtools button {
+  font-size: clamp(17px, 2.6vh, 24px);
+  padding: 7px 12px;
+}
+.sprite.curse {
+  background-image: url(fx/curses.webp);
+  background-size: 300% 200%;
+}
+.encounter {
+  background: radial-gradient(ellipse, #29295c52, #08061bf2);
+  backdrop-filter: blur(3px);
+}
+.sighting {
+  width: min(460px, 93vw);
+  background: radial-gradient(ellipse at 50% 36%, #492d60, #131329 70%);
+  border: 2px solid #d6b274;
+  box-shadow: 0 15px 65px #040311bd;
+}
+.sighting .sprite {
+  margin: 20px auto 12px;
+  width: min(40vw, 25vh);
+  filter: drop-shadow(0 6px 13px #c465ec55);
+  animation: floatSpirit 2.2s ease-in-out infinite alternate;
+}
+@keyframes floatSpirit {
+  to {
+    transform: translateY(-7px);
+  }
+}
+.rarity,
+.ledger > small {
+  color: #ffdb83;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 0.8em;
+}
+.sighting h2 {
+  color: #fff4d5;
+  margin: 6px 0;
+}
+.ledger article,
+.habitat {
+  display: grid;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  padding: 12px 0;
+  border-top: 1px solid #434462;
+  font-size: 0.95em;
+  grid-template-columns: 60px 1fr auto;
+}
+.ledger article .sprite {
+  width: 60px;
+}
+.ledger > p {
+  font-size: 0.9em;
+  color: #deddf4;
+}
+.ledger h2 {
+  margin: 8px 0;
+}
+.habitat {
+  grid-template-columns: 26% auto;
+}
+.habitat span {
+  display: inline-block;
+  margin-right: 10px;
+  font-size: 0.9em;
+}
+.collection {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  font-size: 0.8em;
+}
+.collection .sprite {
+  width: min(14vw, 78px);
+}
+.ledger .row {
+  margin-bottom: 14px;
+}
+#deck .next.relay {
+  background: #ffdd85;
+  color: #1a1935;
+}
+@media (max-width: 760px) {
+  .fieldtools button {
+    padding: 5px 8px;
+  }
+  .ledger article {
+    grid-template-columns: 38px 1fr auto;
+    gap: 5px;
+  }
+  .ledger article .sprite {
+    width: 38px;
+  }
+  .ledger article button,
+  .habitat button {
+    padding: 4px;
+    font-size: 17px;
+  }
+  .collection {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .ledger {
+    font-size: 19px;
+  }
+  .field .tag:not(.right) {
+    font-size: 17px;
+    padding: 8px;
+  }
+}

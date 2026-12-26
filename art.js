@@ -28,6 +28,25 @@ function actor(ctx, id, x, y, size, flip = 1, pose = "idle", stride = 0) {
   ctx.fill();
   if (pose === "idle" && !lowMotion.matches)
     ctx.scale(1, 1 + Math.sin(performance.now() / 400 + id) * 0.025);
+  if (id >= 72) {
+    if (curseSheet.naturalWidth) {
+      let i = id - 72;
+      if (pose === "attack") ctx.rotate(0.16);
+      ctx.drawImage(
+        curseSheet,
+        (i % 3) * 256,
+        Math.floor(i / 3) * 256,
+        256,
+        256,
+        -46,
+        -91,
+        92,
+        92,
+      );
+    }
+    ctx.restore();
+    return;
+  }
   const row = painted.indexOf(id),
     walk = pose === "walk",
     cast = pose === "cast",
@@ -156,7 +175,7 @@ function draw(now = performance.now()) {
         c.restore();
       }
   }
-  if (new Date().getHours() < 6 || new Date().getHours() >= 19) {
+  if (night()) {
     c.fillStyle = "#14144c55";
     c.fillRect(0, 0, 1254, 1254);
   }
@@ -200,14 +219,24 @@ function draw(now = performance.now()) {
     label(f.x, f.y - 10 + Math.sin(now / 280) * 2, "✦", "#ffde57");
   for (let p of list) {
     if (p.k != null) {
-      label(p.x, p.y - 20, "▾ " + p.label, "#a2ffec");
+      label(
+        p.x,
+        p.y - 20,
+        questSign(doors[p.k][3]) + "▾ " + p.label,
+        "#a2ffec",
+      );
       continue;
     }
     if (p.id != null) actor(c, p.id, p.x, p.y, 25, p.x > x ? -1 : 1, "idle");
     label(
       p.x,
       p.y - (p.id != null ? 29 : distance(p) < 27 ? 34 : 3),
-      (p.label === goal.label ? "◆ " : "") + (p.main ? names[p.id] : p.type),
+      (p.label === goal.label ? "◆ " : "") +
+        (p.main
+          ? names[p.id]
+          : p.type === "Shoko"
+            ? questSign(36) + p.type
+            : p.type),
       p.main ? "#ffdf74" : "#9fffee",
     );
   }
