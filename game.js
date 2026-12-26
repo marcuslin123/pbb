@@ -154,7 +154,8 @@ function settings() {
   popup(
     "Settings",
     "Walking speed · " + (speed === 1 ? "Normal" : "Fast"),
-    btn("Change speed", "speed=3-speed;settings()") +
+    btn("Effects · " + modeName(), "cycleEffects();settings()") +
+      btn("Change speed", "speed=3-speed;settings()") +
       btn("Fullscreen", "fullscreen()") +
       btn("Back", "titleScreen()", "gold"),
   );
@@ -277,6 +278,7 @@ function start(mode, id) {
   );
 }
 function resume(s = read() || read(key + ".bak")) {
+  step = null;
   g = s;
   for (let id of ["brand", "tools", "glow"]) $(id).hidden = true;
   map.hidden = false;
@@ -289,9 +291,6 @@ function night() {
 }
 function rain() {
   return (Math.floor(g.steps / 60) + g.zone) % 4 === 2;
-}
-function river() {
-  return g.zone % 3 === 1 ? 9 : 18;
 }
 function tile(x, y) {
   if (x < 0 || x > 29 || y < 0 || y > 17) return "tree";
@@ -309,22 +308,21 @@ function tile(x, y) {
     return x < 10 || x > 18 ? "grass" : "road";
   }
   if (y === 9 || y === 10) return "road";
-  if (x === 26 && y === 3) return "hole";
+  if (x === 27 && y === 3) return "hole";
   if (x < 2 || x > 27 || y < 2 || y > 15) return "tree";
-  if (x === river() || x === river() + 1) return "water";
+  if (x === 19 || x === 20) return "water";
   if (x === 16 && y === 8) return "npc";
   for (let [cx, cy, t] of [
     [6, 6, "heal"],
     [14, 6, "gym"],
-    [23, 6, "tower"],
+    [24, 6, "tower"],
   ]) {
     if (x === cx && y === cy) return t;
     if (Math.abs(x - cx) <= 2 && y <= cy && y >= cy - 3) return "wall";
     if (x === cx && y > cy && y < 9) return "road";
   }
-  if (g.zone > 8 && y >= 12 && x < 8) return "water";
-  if (y >= 12 && x >= 12 && x <= 16 && g.zone % 2 === 1) return "grass";
-  if ((y >= 12 && (x < 12 || x > 20)) || (x >= 21 && y === 8)) return "grass";
+  if ((y >= 12 && (x < 12 || x > 20)) || (x >= 21 && x !== 24 && y === 8))
+    return "grass";
   if (y === 15 && x >= 12 && x < 17) return "tree";
   return "field";
 }
@@ -407,6 +405,7 @@ function move(dx, dy) {
   }
   let t = tile(x, y);
   if (!["road", "grass", "field", "hole", "star"].includes(t)) return;
+  walkStep(dx, dy);
   Object.assign(g, { x, y });
   g.steps++;
 
@@ -416,6 +415,11 @@ function move(dx, dy) {
 let last = 0;
 document.addEventListener("keydown", (e) => {
   let k = e.key.toLowerCase();
+  if (playing) {
+    e.preventDefault();
+    if (["escape", " ", "enter"].includes(k) && !e.repeat) skipFX();
+    return;
+  }
   if (ui.className !== "field") {
     if (k === "escape" && g && !g.battle) field();
     else if (k === "escape" && !g) titleScreen();
@@ -545,9 +549,10 @@ function act() {
         btn("Patrol", "patrol()", "gold") + btn("Move on", "field()"),
       );
     case "hole":
+      step = null;
       Object.assign(
         g,
-        g.cave ? { x: 26, y: 4, cave: false } : { x: 14, y: 14, cave: true },
+        g.cave ? { x: 27, y: 4, cave: false } : { x: 14, y: 14, cave: true },
       );
       return field();
     case "star":
@@ -668,7 +673,15 @@ function bio(id) {
             label + (fx ? "<br><small>" + effects[fx] + "</small>" : ""),
         )
         .join("<br>"),
-    btn("Archive", "archive()") + btn("Menu", "menu()"),
+    (fighters.includes(id)
+      ? profiles[id]
+          .map(([label], slot) =>
+            btn("▶ " + label, "preview(" + id + "," + slot + ")", "gold"),
+          )
+          .join("")
+      : "") +
+      btn("Archive", "archive()") +
+      btn("Menu", "menu()"),
   );
 }
 function travel() {
@@ -682,6 +695,7 @@ function travel() {
   );
 }
 function warp(zone) {
+  step = null;
   Object.assign(g, { zone, x: 14, y: 9, cave: false });
   field();
 }
@@ -839,7 +853,9 @@ function fight(msg = "") {
       }[b.kind] +
       " · " +
       towns[g.zone] +
-      "</h2><div class=arena>" +
+      "</h2><div class=arena style='background-image:linear-gradient(#05081b80,transparent 55%,#06071bf0),url(fx/scene" +
+      stage() +
+      ".webp)'>" +
       stats(m) +
       (b.pair && g.team[1]?.hp ? stats(g.team[1]) : "") +
       stats(e) +
@@ -951,7 +967,8 @@ function attack(a, t, skill, enemy = false) {
       label + " −" + hit + (stop ? (enemy ? " · sealed" : " · blocked") : ""),
   };
 }
-function turn(n) {
+async function turn(n) {
+  if (playing || !g?.battle) return;
   let b = g.battle,
     m = g.team[0],
     e = b.foes[0],
@@ -986,6 +1003,7 @@ function turn(n) {
       log.push("First aid");
     } else {
       b.energy = Math.min(5, b.energy + (n === 0 ? 2 : -2 * n));
+      await animateMove(m.id, e.id, n - 1, false);
       let result = attack(m, e, n - 1);
       stop = result.stop;
       log.push(result.text);
@@ -995,6 +1013,7 @@ function turn(n) {
   if (b.pair && g.team[1]?.hp && e.hp && m.hp) {
     let partner = g.team[1],
       target = b.foes[1] || e;
+    await animateMove(partner.id, target.id, -1, false, true);
     damage(target, partner.lv + 5);
     if (target.hp && target !== e)
       damage(partner, Math.ceil(3 + target.lv * 0.65));
@@ -1003,6 +1022,7 @@ function turn(n) {
   if (e.hp && !stop) {
     let skill = e.mute ? -1 : b.turn % 4 === 0 ? 1 : b.turn % 2 === 0 ? 0 : -1;
     if (e.mute) e.mute--;
+    await animateMove(e.id, m.id, skill, true);
     log.push("Enemy " + attack(e, m, skill, true).text);
   }
   for (let [a, t] of [
@@ -1044,14 +1064,6 @@ function turn(n) {
   b.foes = b.foes.filter((a) => a.hp);
   if (!b.foes.length) return win("Victory!");
   fight(log.join(" · "));
-  if (n < 3) {
-    let arena = ui.querySelector(".arena");
-    arena.classList.add(n === 2 ? "ultimate" : "impact");
-    arena.style.setProperty(
-      "--aura",
-      ["#ff2750", "#7291ff", "#fdab31", "#30c9ff"][m.id % 4],
-    );
-  }
 }
 function win(text) {
   let kind = g.battle.kind;

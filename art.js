@@ -1,180 +1,223 @@
-const ink = "#1b1936",
-  cream = "#fff0c7";
-let c;
-function box(x, y, w, h, f) {
-  c.fillStyle = f;
-  c.fillRect(x, y, w, h);
+// Feet are the anchor for both the overworld and the combat stage.
+function asset(url) {
+  const image = new Image();
+  image.src = url;
+  return image;
 }
-function oval(x, y, a, b, f) {
-  for (let i = -b; i <= b; i++) {
-    let w = Math.round(a * Math.sqrt(1 - (i * i) / (b * b)));
-    box(x - w, y + i, w * 2 + 1, 1, f);
-  }
-}
-const sheet = new Image();
-sheet.onload = () => {
-  if (g) draw();
-};
-sheet.src = "jjk/atlas.png";
-const world = document.createElement("canvas");
-world.width = 480;
-world.height = 288;
-function tree(x, y, t) {
-  oval(x, y + 7, 10, 4, "#25494877");
-  box(x - 3, y - 4, 6, 13, "#593942");
-  box(x - 2, y, 2, 8, "#a16444");
-  for (let j = 0; j < 3; j++) {
-    let w = 11 - j * 2,
-      h = y - j * 6;
-    oval(x, h, w, 7, "#193e43");
-    oval(x, h - 2, w - 1, 6, t[0]);
-    oval(x - 2, h - 4, w - 4, 4, t[1]);
-    box(x - 4, h - 7, 4, 2, t[2]);
-    box(x + 3, h - 3, 3, 2, t[1]);
-  }
-}
-
-function house(x, y, col, label) {
-  const h = 56 + ((g.zone + x) % 3) * 6;
-  box(x - 36, y - h, 72, h + 4, "#101126");
-  box(x - 32, y - h - 4, 64, h, "#363958");
-  box(x - 31, y - h - 4, 62, 2, col);
-  for (let r = 0; r < 3; r++)
-    for (let i = 0; i < 7; i++) {
-      box(x - 29 + 9 * i, y - h + 3 + r * 8, 7, 6, "#191d38");
-      if ((i + r + g.zone) % 4 !== 0)
-        box(x - 29 + 9 * i, y - h + 4 + r * 8, 7, 3, r === 1 ? col : "#a6b7e5");
-    }
-  box(x - 33, y - 25, 66, 28, "#20233c");
-  box(x - 12, y - 21, 24, 24, "#11122a");
-  box(x - 10, y - 18, 9, 20, col);
-  box(x + 1, y - 18, 9, 20, col);
-  for (let dx of [-27, 15]) {
-    box(x + dx, y - 17, 12, 13, "#12162b");
-    box(x + dx + 1, y - 16, 10, 7, "#f4a28a");
-  }
-  box(x - 38, y - 34, 76, 15, "#0e0e24");
-  box(x - 38, y - 20, 76, 2, col);
-  c.fillStyle = col;
-  c.font = "17px Jersey";
-  c.textAlign = "center";
-  c.fillText(label, x, y - 23);
-}
-function person(x, y, id) {
-  oval(x, y + 6, 10, 3, "#14143288");
-  if (sheet.naturalWidth)
-    c.drawImage(
-      sheet,
-      (id % 8) * 96,
-      Math.floor(id / 8) * 96,
+const sheet = asset("jjk/atlas.png"),
+  poses = asset("fx/poses.png");
+const maps = [0, 1, 2].map((i) => asset("fx/map" + i + ".webp"));
+const lowMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const strikes = asset("fx/strikes.webp");
+const strikeOrder = [
+  3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 39, 40, 41, 42, 43, 44, 48, 49,
+  50, 51, 52, 53, 54, 55, 57, 58, 59, 61, 66, 67, 68, 69, 71, 0, 1, 2, 8,
+];
+const painted = [0, 1, 2, 71, 8];
+const clamp = (x) => Math.min(1, Math.max(0, x));
+const tau = 2 * Math.PI;
+function actor(ctx, id, x, y, size, flip = 1, pose = "idle", stride = 0) {
+  if (!sheet.naturalWidth) return;
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.scale((size / 96) * flip, size / 96);
+  ctx.fillStyle = "#06031d88";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 30, 5, 0, 0, tau);
+  ctx.fill();
+  const row = painted.indexOf(id),
+    walk = pose === "walk",
+    cast = pose === "cast",
+    hit = pose === "attack";
+  let col = {
+    side: 0,
+    walk: Math.abs(stride) < 0.38 ? 0 : stride > 0 ? 1 : 2,
+    back: 3,
+    attack: 4,
+    cast: 5,
+  }[pose];
+  let index = strikeOrder.indexOf(id);
+  if (
+    (hit || cast) &&
+    index >= 0 &&
+    strikes.naturalWidth &&
+    !(row >= 0 && cast)
+  ) {
+    ctx.drawImage(
+      strikes,
+      (index % 5) * 160,
+      Math.floor(index / 5) * 144,
+      160,
+      144,
+      -53,
+      -92,
+      106,
       96,
-      96,
-      x - 16,
-      y - 23,
-      32,
-      32,
     );
-}
-function draw() {
-  c = world.getContext("2d");
-  let seed = 123 + g.zone,
-    rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  let theme = [
-    ["#25725c", "#45a559", "#92d958"],
-    ["#147070", "#2e9a87", "#80d39c"],
-    ["#ae543d", "#de803c", "#ffbf51"],
-    ["#505786", "#897aba", "#d397de"],
-  ][g.zone % 4];
-  for (let j = 0; j < 18; j++)
-    for (let i = 0; i < 30; i++) {
-      let x = i * 16,
-        y = j * 16,
-        l = tile(i, j);
-      box(
-        x,
-        y,
-        16,
-        16,
-        g.cave ? "#686581" : g.zone % 2 ? "#475574" : "#555775",
+  } else if (row >= 0 && col !== undefined && poses.naturalWidth) {
+    if (pose === "back" && stride)
+      segment(ctx, poses, 384, row * 128, 128, stride);
+    else
+      ctx.drawImage(
+        poses,
+        col * 128,
+        row * 128,
+        128,
+        128,
+        -48,
+        -90 - (walk ? Math.abs(stride) * 3 : 0),
+        96,
+        96,
       );
-      if (l === "road") box(x, y, 16, 16, g.cave ? "#9789a2" : "#2e3049");
-      if (l === "road" && j === 9) box(x + 3, y + 15, 11, 2, "#b5acc9");
-      if (l === "water") {
-        box(x, y, 16, 16, "#1a325a");
-        box(x + 2, y + 5, 10, 2, "#568bbc");
-      }
-      for (let n = 0; n < 5; n++)
-        box(
-          (x + rand() * 14) | 0,
-          (y + rand() * 14) | 0,
-          2,
-          1,
-          n % 2 ? "#ffffff44" : "#18385025",
-        );
-      if (l === "grass")
-        for (let v = 0; v < 16; v += 8)
-          for (let u = 0; u < 16; u += 8) {
-            box(x + u, y + v, 8, 8, "#372658");
-            for (let k = 0; k < 4; k++)
-              box(
-                x + u + k * 2,
-                y + v - 2 + (k % 2) * 2,
-                2,
-                5,
-                k % 2 ? "#8357bc" : "#c57afb",
-              );
-          }
-      if (l === "field" && rand() < 0.16) {
-        box(x + 4, y + 5, 5, 5, rand() < 0.5 ? cream : "#ff9699");
-        box(x + 5, y + 6, 3, 3, "#f9c34a");
-      }
-    }
-  for (let j = 0; j < 18; j++)
-    for (let i = 0; i < 30; i++) {
-      let l = tile(i, j),
-        x = i * 16 + 8,
-        y = j * 16 + 8;
-      if (l === "tree") {
-        if (g.cave) {
-          oval(x, y, 11, 11, "#353452");
-          oval(x, y - 4, 9, 7, "#4a4868");
-        } else tree(x, y, theme);
-      }
-      if (l === "hole") {
-        oval(x, y, 13, 13, "#47435b");
-        oval(x, y + 2, 8, 9, ink);
-      }
-      if (l === "npc") person(x, y, guide());
-      if (l === "heal") house(x, y, "#65f4d2", "CLINIC");
-      if (l === "gym") house(x, y, "#ff667b", g.zone ? "GATE" : "ARCHIVE");
-      if (l === "tower") house(x, y, "#d99a33", "DUEL");
-      if (l === "star") {
-        oval(x, y, 7, 7, ink);
-        oval(x, y, 5, 5, "#f6c155");
-        box(x - 1, y - 4, 2, 8, cream);
-      }
-      if (i === g.x && j === g.y) person(x, y, g.team[0].id);
-    }
-  if (night()) box(0, 0, 480, 288, "#26245f60");
-  if (rain()) {
-    box(0, 0, 480, 288, "#35435e33");
-    for (let i = 0; i < 240; i++)
-      box((rand() * 480) | 0, (rand() * 288) | 0, 1, 5, "#caf4ff88");
+  } else {
+    let sx = (id % 8) * 96,
+      sy = Math.floor(id / 8) * 96;
+    if (stride) segment(ctx, sheet, sx, sy, 96, stride);
+    else ctx.drawImage(sheet, sx, sy, 96, 96, -48, -92, 96, 96);
   }
-  let scale = Math.max(innerWidth / 480, innerHeight / 288);
-  map.width = Math.floor(innerWidth / scale);
-  map.height = Math.floor(innerHeight / scale);
-  map
-    .getContext("2d")
-    .drawImage(
-      world,
-      Math.min(
-        0,
-        Math.max(map.width - 480, Math.floor(map.width / 2) - g.x * 16 - 8),
-      ),
-      Math.min(
-        0,
-        Math.max(map.height - 288, Math.floor(map.height / 2) - g.y * 16 - 8),
-      ),
+  ctx.restore();
+}
+function segment(ctx, img, sx, sy, w, stride) {
+  const scale = w / 96,
+    raise = Math.abs(stride) * 3;
+  function part(x, y, width, h, dx = 0, dy = 0) {
+    ctx.drawImage(
+      img,
+      sx + x * scale,
+      sy + y * scale,
+      width * scale,
+      h * scale,
+      x - 48 + dx,
+      y - 92 + dy,
+      width,
+      h,
     );
+  }
+  for (let s of [-1, 1]) {
+    ctx.save();
+    ctx.translate(s * 9, -19 - raise);
+    ctx.rotate(s * stride * 0.32);
+    ctx.translate(-s * 9, 19 + raise);
+    part(s < 0 ? 0 : 48, 70, 48, 26, 0, -raise - Math.max(0, s * stride) * 3);
+    ctx.restore();
+  }
+  part(0, 0, 96, 74, 0, -raise);
+}
+let step, fieldFrame;
+function walkStep(dx, dy) {
+  step = { dx, dy, start: performance.now(), duration: 150 / speed };
+}
+function district() {
+  return [0, 0, 2, 1, 1, 0, 2, 1, 1, 2, 1, 1, 0, 2, 2, 1, 2][g.zone];
+}
+function tunnel(c) {
+  c.fillStyle = "#19172c";
+  c.fillRect(0, 0, 480, 288);
+  for (let y = 0; y < 18; y++)
+    for (let x = 0; x < 30; x++) {
+      const t = tile(x, y),
+        px = x * 16,
+        py = y * 16;
+      c.fillStyle =
+        t === "tree" ? "#242039" : t === "grass" ? "#61377a" : "#41405c";
+      c.fillRect(px, py, 15, 15);
+      c.fillStyle =
+        t === "tree" ? "#15162c" : t === "grass" ? "#bb65ea" : "#52526f";
+      c.fillRect(px, py, 15, 2);
+      if (t === "tree" && x % 5 === 0) {
+        c.fillStyle = "#7cdcf0";
+        c.fillRect(px + 5, py + 4, 5, 2);
+      }
+    }
+  c.fillStyle = "#ffc565";
+  c.font = "16px Jersey";
+  c.textAlign = "center";
+  c.fillText("◆", 232, 77);
+  c.fillText("EXIT ↓", 232, 251);
+}
+function draw(now = performance.now()) {
+  cancelAnimationFrame(fieldFrame);
+  if (!g || map.hidden) return;
+  let zoom = Math.max(innerWidth / 480, innerHeight / 288);
+  const w = innerWidth / zoom,
+    h = innerHeight / zoom;
+  let density = Math.min(3, zoom * devicePixelRatio);
+  if (map.width !== Math.round(w * density))
+    map.width = Math.round(w * density);
+  if (map.height !== Math.round(h * density))
+    map.height = Math.round(h * density);
+  const c = map.getContext("2d");
+  let t =
+    step && !lowMotion.matches ? clamp((now - step.start) / step.duration) : 1;
+  let x = (g.x - (step?.dx || 0) * (1 - t)) * 16 + 8,
+    y = (g.y - (step?.dy || 0) * (1 - t)) * 16 + 8;
+  c.setTransform(
+    density,
+    0,
+    0,
+    density,
+    density * Math.min(0, Math.max(w - 480, w / 2 - x)),
+    density * Math.min(0, Math.max(h - 288, h / 2 - y)),
+  );
+  const kind = district();
+  if (g.cave) tunnel(c);
+  else {
+    c.fillStyle = "#192036";
+    c.fillRect(0, 0, 480, 288);
+    if (maps[kind].naturalWidth) c.drawImage(maps[kind], 0, 0, 480, 288);
+    if (night()) {
+      c.fillStyle = "#18145665";
+      c.fillRect(0, 0, 480, 288);
+    }
+    c.textAlign = "center";
+    c.font = "12px Jersey";
+    for (let [cx, txt, color] of [
+      [104, "CLINIC", "#81ffde"],
+      [237, g.zone ? "GATE" : "ARCHIVE", "#ff879e"],
+      [388, "DUEL", "#ffd479"],
+    ]) {
+      c.fillStyle = "#0b0e22ec";
+      c.fillRect(cx - 23, 64, 46, 14);
+      c.fillStyle = color;
+      c.fillText(txt, cx, 75);
+    }
+    actor(c, guide(), 264, 142, 34);
+  }
+  const stride = Math.sin(t * Math.PI) * (g.steps % 2 ? 1 : -1);
+  const pose = step?.dx
+    ? t === 1
+      ? "side"
+      : "walk"
+    : step?.dy < 0
+      ? "back"
+      : "idle";
+  actor(c, g.team[0].id, x, y + 7, 38, step?.dx || 1, pose, stride);
+  if (!lowMotion.matches) {
+    let wet = rain();
+    c.fillStyle = wet ? "#b7dcff99" : kind === 1 ? "#7efff0bd" : "#ffd7e7ce";
+    for (let i = 0; i < (wet ? 125 : 22); i++) {
+      let u = (i * 137.3 + Math.sin(now * 0.001 + i) * 8) % 480,
+        v = (i * 317 + now * (wet ? 0.22 : 0.012)) % 288;
+      c.fillRect(u, v, wet ? 0.5 : 1.8, wet ? 6 : 1);
+    }
+  }
+  if (
+    !g.battle &&
+    (!lowMotion.matches ||
+      !maps[kind].complete ||
+      !sheet.complete ||
+      !poses.complete)
+  ) {
+    fieldFrame = requestAnimationFrame((timestamp) => {
+      if (
+        ui.className !== "field" &&
+        maps[kind].complete &&
+        sheet.complete &&
+        poses.complete
+      )
+        return;
+      draw(timestamp);
+    });
+  }
 }

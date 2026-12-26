@@ -16,4 +16,8 @@ Defeat mission bosses to recruit their echoes. Use Patrol or walk through violet
 
 Progress saves after moves and battle turns to the current browser. Export a JSON file from Menu before changing device or clearing storage. Load Save can import it or recover the previous autosave. Hardcore defeat deletes the current campaign and backup. The original game uses its own save key.
 
-Static site. Serve locally with `python3 -m http.server 8080`. The browser loads the 8-column sprite atlas in jjk/atlas.png. Cast and technique order in cast.js matches jjk/roster.json. The game uses individual idle poses and CSS battle effects. Jersey 10 is bundled under the SIL Open Font License in OFL.txt.
+Static site. Serve locally with `python3 -m http.server 8080`. The browser loads the 8-column sprite atlas in jjk/atlas.png. Cast and technique order in cast.js matches jjk/roster.json. The game uses canvas animation with the additional sprite sheets and environments in fx/. Jersey 10 is bundled under the SIL Open Font License in OFL.txt.
+
+## Animation controls
+
+Open Menu → Archive and select any fighter to preview either technique without spending momentum. Skip with Space, Enter, Escape or the on-screen button. Title → Settings cycles between Full, Fast and Off. System reduced motion disables automatic cut-ins. Five characters have dedicated directional movement art, and the other fighters use a shared step cycle with their own sprites. All 59 combat entries have illustrated attack poses.
